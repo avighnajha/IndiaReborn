@@ -7,6 +7,10 @@ export type Jurisdiction = { settlement?: string; reorganization?: string; benga
   madrasIntegrated?: boolean; madrasReorganized?: boolean; madrasSuccessor?: string;
   assamPartition?: boolean; assamNagaHills?: boolean; assamNagaland?: boolean; assamReorganized?: boolean;
   centralIntegrated?: boolean; centralReorganized?: boolean };
+
+export function jurisdictionFor(game: { journey?: { jurisdiction?: Jurisdiction } }): Jurisdiction | undefined {
+  return game.journey && (game.journey.jurisdiction ?? { settlement: 'pending' });
+}
 export function campaignBoundary(year: number, jurisdiction?: Jurisdiction): Outline {
   if (World.key === 'central') return outlineFor(jurisdiction?.centralReorganized ? 1956 : jurisdiction?.centralIntegrated ? Math.min(1950, year) : 1946);
   if (World.key === 'assam') return outlineFor(jurisdiction?.assamReorganized ? 1972 : jurisdiction?.assamNagaland ? 1963

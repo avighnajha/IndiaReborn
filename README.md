@@ -1,6 +1,6 @@
 # India: Alternate Futures
 
-> This source build includes the campaigns, terrain, settlements and rivers. The digitized historical boundaries are held locally while redistribution rights are verified. The atlas, map and territory previews identify the unavailable outlines. See the [production map notes](design/map-production.md).
+> This source build includes the campaigns, terrain, settlements and rivers. The digitized historical boundaries are held locally while redistribution rights are verified. The atlas uses Natural Earth’s physical coastline, and the Jurisdiction layer and decision previews show modeled control of sites. See the [production map notes](design/map-production.md).
 
 ## Play the founding campaign
 

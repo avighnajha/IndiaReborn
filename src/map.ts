@@ -1,7 +1,8 @@
 import { Application, Assets, Container, Graphics, type Texture, type Ticker } from 'pixi.js';
 import { Campaign } from './campaign.js';
 import { geography, loadGeography, terrainImage } from './geography';
-import { campaignBoundary, type Jurisdiction } from './journey-map';
+import { campaignBoundary, jurisdictionFor, type Jurisdiction } from './journey-map';
+import { jurisdictionColors, jurisdictionKind } from './jurisdiction-view.js';
 import { World } from './scenario.js';
 import { building, center, drawLandscape, elevation, height, riverChannels, tiles, width, type Point, type Tile } from './landscape';
 import { drawTownRole, type TownRole } from './town-role-art';
@@ -430,8 +431,7 @@ function weatherResults(graphics: Graphics, sites: WeatherSite[], lossColor: num
 }
 
 function displayedBoundary(game: State) {
-  const jurisdiction = game.journey && (game.journey.jurisdiction ?? { settlement: 'pending' });
-  return campaignBoundary(game.year, jurisdiction);
+  return campaignBoundary(game.year, jurisdictionFor(game));
 }
 
 function layoutEconomyMarks(scale: number) {
@@ -486,12 +486,22 @@ function render(game: State, layer: string, selected: string, select: SelectSite
   const { reached } = Campaign.access(game);
   const builtRoads = new Set(game.assets.filter((asset) => asset.kind === 'road' && asset.remaining === 0).map((asset) => asset.hex));
   const townSites = new Set(allTiles.filter(({ town }) => town && (town.era ?? World.start) <= game.year).map(({ id }) => id));
+  if (borders) {
+    const publicWorks = new Set(game.assets.map(({ hex }) => hex));
+    for (const { id } of allTiles) {
+      if (!townSites.has(id) && !publicWorks.has(id)) continue;
+      const kind = jurisdictionKind(game.owners[id]);
+      const [x, y] = center(tiles[id]);
+      const mx = x + 10;
+      const my = y + 6;
+      const color = jurisdictionColors[kind];
+      if (kind === 'governed') markers.circle(mx, my, 4.4).fill(color).stroke({ color: 0x26342c, width: 1.6 });
+      else markers.poly([mx, my - 4.8, mx + 4.8, my, mx, my + 4.8, mx - 4.8, my]).fill(0x26342c).stroke({ color, width: 1.6 });
+    }
+  }
   const routeTiles = new Set([...builtRoads, ...townSites]);
   const drawnRoads = new Set<string>();
   for (const tile of allTiles) {
-    if (borders && game.owners[tile.id] === 'council') {
-      regions.ellipse(...center(tile), 15, 9).fill({ color: 0xc6753a, alpha: .47 });
-    }
     if (!routeTiles.has(tile.id)) continue;
     for (const next of World.neighbors(tile.id)) {
       if (next <= tile.id || !routeTiles.has(next)) continue;
@@ -654,6 +664,7 @@ function season(report: Season) {
 export const ReliefMap = {
   init, render, construction, season, skip: () => activeEffect?.(),
   boundary: (game: State) => displayedBoundary(game).label,
+  hasOutlines: (game: State) => Boolean(displayedBoundary(game).polygons.length),
   elevation: (id: string) => geography.points[id]?.[2],
   focus: (id: string) => { keyboardId = id; host.focus({ preventScroll: true }); },
   zoom: (factor: number, hexId?: string) => {

@@ -203,12 +203,12 @@ function reorganizationDecision(game, world) {
       },
       autonomy: {
         label: "Southern council",
-        effect: ["Keep all territory and works under Bihar.", `Set aside ${autonomyGrain} food units for district stores.`, workEffect(world, school, "technical school")],
+        effect: ["Keep all territory and works under Bihar.", `Set aside ${autonomyGrain} food ${autonomyGrain === 1 ? "unit" : "units"} for district stores.`, workEffect(world, school, "technical school")],
         reserve: -autonomyGrain, work: school,
       },
       split: {
         label: "Govern Northern Bihar",
-        effect: ["Keep the north and govern from Patna.", `Transfer ${reserveShare} food units and ${southernWorks} works to the south.`],
+        effect: ["Keep the north and govern from Patna.", `Transfer ${reserveShare} food ${reserveShare === 1 ? "unit" : "units"} and ${southernWorks} ${southernWorks === 1 ? "work" : "works"} to the south.`],
         price: cashShare, reserve: -reserveShare, transfer: southSites.map(({ id }) => id), owner: "council",
       },
     },
@@ -480,7 +480,7 @@ export function applyPoliticalDecision(game, world, decision, choice) {
       [to]: { ...inheritedProject, partner: to, id: `${to}:joint-${inheritedProject.kind}` } };
   }
   if (unionTransfer) journey.punjabUnionTransfer = unionTransfer;
-  const owners = transfer || ownerChanges ? { ...game.owners, ...Object.fromEntries((transfer ?? []).map((hex) => [hex, owner])), ...ownerChanges } : game.owners;
+  const owners = transfer || ownerChanges || departures ? { ...game.owners, ...Object.fromEntries((transfer ?? []).map((hex) => [hex, owner])), ...ownerChanges } : game.owners;
   for (const hex of departures ?? []) owners[hex] = "mysore";
   return {
     ...game,

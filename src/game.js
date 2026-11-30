@@ -34,7 +34,9 @@ import { bulkFreightResultMarkup, freightBoardMarkup, freightContractMarkup } fr
 import "./freight-view.css";
 import { upcomingFreightContract } from "./neighbor-competition.js";
 import { campaignCapital, campaignEnd, campaignLengths, campaignName, foundingSaveKey, journeySettings, polityPhase, southernName, successorKey, targets } from "./journey.js";
-import { boundaryPreview } from "./journey-map";
+import { boundaryPreview, campaignBoundary, jurisdictionFor } from "./journey-map";
+import { currentJurisdictionMarkup, decisionJurisdictionMarkup, jurisdictionChanges, jurisdictionColors } from "./jurisdiction-view.js";
+import { terrainImage } from "./geography";
 import { ReliefMap } from "./map";
 import { openingArt, openingComparison, openingEffects, openingScenarios } from "./opening.js";
 import { accelerateProgramme, accelerationQuote, activeProgramme, approveProgramme, basinAgreementsFor, basinFloodDecision, basinNameFor, partnershipRecord, partnershipWindow, planningPartnership, programmeCommissioned, programmeFootprint, programmeQuote, programmeRequirements, programmes, respondToBasinFlood, visibleProgrammes } from "./programmes.js";
@@ -56,7 +58,7 @@ const mapLayers = {
   terrain: [],
   economy: [],
   access: [["#e8ca7e", "Connected route"]],
-  jurisdiction: World.key === "bihar" ? [["#c6753a", "District council sites"]] : [],
+  jurisdiction: [],
   weather: [],
   works: [["#83cbbb", "Operating works"], ["#efc377", "Under construction"]],
 };
@@ -962,6 +964,7 @@ function render() {
   const ownerName = owner === World.key ? `${name} administration` : owner === pondicherryMarket
     ? (game.year < pondicherryOpening ? "French administration" : game.year < pondicherryCession ? "Pondicherry · Indian administration" : "Pondicherry · Union territory")
     : World.owners[owner];
+  if (layer === "jurisdiction") byId("map-site-summary").textContent = [ownerName, operating.length && `${operating.length} operating`, building && `${building} building`].filter(Boolean).join(" · ");
   const elevation = ReliefMap.elevation(selected);
   byId("site-details").innerHTML = `<p class="site-location">${World.districts[tile.district]} <span>·</span> ${ownerName}</p>
     <div class="site-facts"><div><small>Terrain</small><b>${terrain.name}</b></div><div><small>Flood risk</small><b>${exposure}</b></div><div><small>Market</small><b>${Campaign.isConnected(reached, selected) ? "In reach" : "Isolated"}</b></div></div>
@@ -1020,9 +1023,15 @@ function render() {
   const tint = `#${colour.toString(16).padStart(6, "0")}`;
   const footprint = programmeFootprint(game, selectedProgramme, selectedBasinTerms);
   const coverage = (basinAgreementsFor(selectedProgramme) || plan.partnership && plan.department === "food") ? [...new Set(footprint.filter(({ kind }) => kind === "levee").flatMap(({ hex }) => [hex, ...World.neighbors(hex)]))].filter((id) => World.tiles[id].flood >= 2) : [];
-  byId("map-subtitle").textContent = ReliefMap.boundary(game);
+  const hasOutlines = ReliefMap.hasOutlines(game);
+  byId("map-subtitle").textContent = hasOutlines ? ReliefMap.boundary(game) : "Relief and campaign sites";
+  document.querySelector('[data-layer="jurisdiction"]').textContent = hasOutlines ? "Borders" : "Jurisdiction";
   byId("bengal-map-credit").hidden = World.key !== "west-bengal";
-  const key = [["#f9dfa1", `${name} border`], ["#b7c0b2", "Neighboring borders"], ...mapLayers[layer], ["#53999b", "River"]];
+  const key = [...(hasOutlines ? [["#f9dfa1", `${name} border`], ["#b7c0b2", "Neighboring borders"]] : []), ...mapLayers[layer], ["#53999b", "River"]];
+  if (layer === "jurisdiction") {
+    key.push([`#${jurisdictionColors.governed.toString(16)}`, "Your sites", "circle"], [`#${jurisdictionColors.neighbor.toString(16)}`, "Other administrations", "diamond"]);
+    if (Object.values(game.owners).includes("council")) key.push([`#${jurisdictionColors.council.toString(16)}`, "District council sites", "diamond"]);
+  }
   if (layer === "economy") {
     const activeRoles = new Set(developedSites.flatMap(({ roles }) => roles));
     for (const [role, { color, label }] of Object.entries(economyRoles)) if (activeRoles.has(role)) key.push([color, label]);
@@ -1038,7 +1047,7 @@ function render() {
   const showTraining = layer === "works" && trainingPath?.sites.length && (trainingPreview || training.status === "operating");
   const trainingTint = trainingPath?.id === "extension" ? 0xc8e88d : 0xe8aa5f;
   let preview;
-  if (layer !== "works" && layer !== "economy" && !(layer === "weather" && inspectWeather)) {
+  if (!["works", "economy", "jurisdiction"].includes(layer) && !(layer === "weather" && inspectWeather)) {
     key.push([tint, "Programme sites"]);
     if (coverage.length) key.push(["#a8d8b4", "Protection reach"]);
     preview = { cells: footprint.map(({ hex }) => hex), color: colour, coverage };
@@ -1058,7 +1067,7 @@ function render() {
       key.push([`#${color.toString(16).padStart(6, "0")}`, `${departmentIdentity[focus].label} priority · ${latest.year}`]);
     }
   }
-  byId("legend").innerHTML = key.map(([color, label]) => `<span><i style="--swatch:${color}"></i>${label}</span>`).join("") + (layer === "weather" ? `<span>${weather}</span>` : "");
+  byId("legend").innerHTML = key.map(([color, label, shape]) => `<span><i style="--swatch:${color}"${shape ? ` data-symbol="${shape}"` : ""}></i>${label}</span>`).join("") + (layer === "weather" ? `<span>${weather}</span>` : "");
   const sitePicker = byId("economy-sites");
   sitePicker.hidden = !developedSites.length;
   if (developedSites.length) {
@@ -1068,7 +1077,28 @@ function render() {
     for (const { hex, roles } of sorted) sitePicker.append(new Option(`${siteName(hex)} · ${roles.map((role) => economyRoles[role].label).join(", ")}`, hex));
     sitePicker.value = selectedRoles.length ? selected : "";
   }
+  const jurisdictionTowns = byId("jurisdiction-towns");
+  jurisdictionTowns.hidden = layer !== "jurisdiction";
+  if (!jurisdictionTowns.hidden) {
+    const owners = new Map();
+    const towns = Object.values(World.tiles).filter(({ town }) => town && (town.era ?? World.start) <= game.year)
+      .sort((a, b) => a.town.name.localeCompare(b.town.name));
+    for (const { id, town } of towns) {
+      const administration = game.owners[id];
+      if (!owners.has(administration)) {
+        const group = document.createElement("optgroup");
+        group.label = administration === World.key ? name : World.owners[administration] ?? "Adjacent administration";
+        owners.set(administration, group);
+      }
+      owners.get(administration).append(new Option(town.name, id));
+    }
+    const governed = owners.get(World.key);
+    owners.delete(World.key);
+    jurisdictionTowns.replaceChildren(new Option("Find a settlement", ""), ...[governed, ...owners.values()].filter(Boolean));
+    jurisdictionTowns.value = towns.some(({ id }) => id === selected) ? selected : "";
+  }
   byId("map-help").textContent = layer === "economy" ? (developedSites.length ? "Select a marker to inspect its works. Zoom in to see more roles." : "Operating facilities will appear here when construction finishes.")
+    : layer === "jurisdiction" ? "Select a settlement to see who governs it and which works it holds."
     : "Scroll to zoom, drag to pan. Select a site to see its works.";
   ReliefMap.render(game, layer, selected, selectSite, preview, developedSites);
 }
@@ -1373,20 +1403,28 @@ async function showChronicle() {
   const division = game.journey.jurisdiction?.punjabSuccessor;
   const south = game.journey.jurisdiction?.madrasSuccessor;
   const northeast = game.journey.jurisdiction?.assamReorganized ? 1972 : game.journey.jurisdiction?.assamNagaland ? 1963 : 0;
-  const active = northeast || (division ? 1971 : game.year >= 1957 ? 1961 : south ? 1953 : game.year >= 1949 ? 1951 : 1941);
+  const hasOutlines = ReliefMap.hasOutlines(game);
+  const active = hasOutlines ? northeast || (division ? 1971 : game.year >= 1957 ? 1961 : south ? 1953 : game.year >= 1949 ? 1951 : 1941) : 0;
   showModal("Campaign chronicle", `${campaignName(game)} through independence`, `
-    <p>Review your decisions alongside historical census snapshots.</p>
+    <p>Review your political decisions and the places your administration governs.</p>
     <div class="founding-layout">
-      <div><div class="modal-actions" aria-label="Census snapshots"><button type="button" data-census="1941">Before independence</button><button type="button" data-census="1951">After accession</button>${south ? '<button type="button" data-census="1953">After the 1953 division</button>' : ''}<button type="button" data-census="1961">After reorganization</button>${division ? '<button type="button" data-census="1971">After the 1966 division</button>' : ''}${northeast ? '<button type="button" data-census="1963">Nagaland</button>' : ''}${northeast === 1972 ? '<button type="button" data-census="1972">Meghalaya and Mizoram</button>' : ''}</div><div id="chronicle-atlas"></div></div>
+      <div><div class="modal-actions" aria-label="Map views"><button type="button" data-census="0">Current jurisdiction</button><button type="button" data-census="1941">Campaign starts</button>${hasOutlines ? `<button type="button" data-census="1951">After accession</button>${south ? '<button type="button" data-census="1953">After the 1953 division</button>' : ''}<button type="button" data-census="1961">After reorganization</button>${division ? '<button type="button" data-census="1971">After the 1966 division</button>' : ''}${northeast ? '<button type="button" data-census="1963">Nagaland</button>' : ''}${northeast === 1972 ? '<button type="button" data-census="1972">Meghalaya and Mizoram</button>' : ''}` : ""}</div><div id="chronicle-atlas"></div></div>
       <div class="journey-events">${events.length ? historyRows(events) : "<p>Your political decisions will appear here after the 1947 transition.</p>"}</div>
     </div>`, [choiceButton("Back to the map", () => modal.close(), true)]);
   modal.classList.add("founding-dialog");
   function showSnapshot(year) {
     const key = World.key === "mayurbhanj" && year === 1941 ? World.key : year === 1961
       ? (south === "andhra" ? "andhra pradesh" : game.journey.jurisdiction?.bombaySuccessor ?? World.mapKey) : World.mapKey;
-    byId("chronicle-atlas").innerHTML = year === 1953 ? boundaryPreview(year, { madrasSuccessor: south })
+    byId("chronicle-atlas").innerHTML = year === 0 ? currentJurisdictionMarkup(game) : year === 1953 ? boundaryPreview(year, { madrasSuccessor: south })
       : year === 1963 || year === 1972 ? boundaryPreview(year, { assamNagaland: true, assamReorganized: year === 1972 })
       : year === 1971 ? boundaryPreview(year, game.journey.jurisdiction) : nationalAtlas(key, year);
+    byId("chronicle-jurisdiction-map")?.addEventListener("click", () => {
+      modal.close();
+      layer = "jurisdiction";
+      selectSite(campaignCapital(game));
+      byId("map").scrollIntoView({ block: "nearest" });
+      ReliefMap.focus(selected);
+    });
     for (const button of byId("modal-content").querySelectorAll("[data-census]")) {
       button.classList.toggle("primary", Number(button.dataset.census) === year);
       button.setAttribute("aria-pressed", String(Number(button.dataset.census) === year));
@@ -1539,10 +1577,11 @@ function showResults() {
 }
 
 function showDecisionCards(kicker, title, description, options, choose, source) {
-  const cards = options.map(({ key, label, art, effects, price, transfer, sector }) => `
+  const cards = options.map(({ key, label, art, territory, effects, price, transfer, sector }) => `
     <section class="journey-choice" data-option="${key}"${sector ? ` data-sector="${sector}"` : ""}>
       ${art ?? ""}${sector ? departmentBadge(sector) : ""}<h3>${label}</h3>
       <p class="decision-cost">${transfer ? "Transfer" : "Treasury cost"} · ${money(price)}</p>
+      ${territory ?? ""}
       <ul class="decision-effects">${effects.map((effect) => `<li>${effect}</li>`).join("")}</ul>
     </section>`).join("");
   showModal(kicker, title, `<p>${description}</p><div class="journey-choices">${cards}</div>
@@ -1560,38 +1599,28 @@ function showDecisionCards(kicker, title, description, options, choose, source) 
 
 function showDecision(decision) {
   const division = ["bombay-reorganization", "punjab-reorganization", "madras-division"].includes(decision.id);
-  const options = Object.entries(decision.choices).map(([key, label]) => {
+  const choices = Object.entries(decision.choices).map(([key, label]) => {
+    const after = Campaign.decide(game, key);
+    return { key, label, after, changes: jurisdictionChanges(game, after) };
+  });
+  const boundary = campaignBoundary(game.year, jurisdictionFor(game));
+  const regionalDecision = choices.some(({ after, changes }) => changes.sites.size || campaignCapital(after) !== campaignCapital(game) ||
+    campaignBoundary(after.year, jurisdictionFor(after)).polygons !== boundary.polygons);
+  const options = choices.map(({ key, label, after, changes }) => {
+    const territory = regionalDecision && after !== game ? (ReliefMap.hasOutlines(after) ? boundaryPreview(after.year, jurisdictionFor(after)) : "") + decisionJurisdictionMarkup(game, after, changes) : "";
     let art;
-    if (decision.id === "bihar-reorganization") art = boundaryPreview(game.year, { reorganization: key });
-    if (decision.id === "mayurbhanj-merger") art = boundaryPreview(game.year, { settlement: key });
-    if (decision.id === "cooch-behar-integration") art = boundaryPreview(game.year, { bengalPartition: true, coochBehar: true });
-    if (decision.id === "bengal-territorial-settlement") art = boundaryPreview(game.year, { bengalPartition: true, coochBehar: true, bengalTransfer: key });
-    if (decision.id === "bombay-early-integration") art = boundaryPreview(game.year, { bombayEarlyIntegration: true });
-    if (decision.id === "bombay-enlargement") art = boundaryPreview(game.year, { bombayEarlyIntegration: true, bombayEnlarged: true });
-    if (decision.id === "bombay-reorganization") art = boundaryPreview(game.year, { bombayEnlarged: true, bombaySuccessor: key });
-    if (decision.id === "punjab-enlargement") art = boundaryPreview(game.year, { punjabEnlarged: true });
-    if (decision.id === "punjab-reorganization") art = boundaryPreview(game.year, { punjabSuccessor: key });
-    if (decision.id === "madras-pudukkottai") art = boundaryPreview(game.year, { madrasIntegrated: true });
-    if (decision.id === "madras-division") art = boundaryPreview(game.year, { madrasSuccessor: key });
-    if (decision.id === "madras-reorganization") art = boundaryPreview(game.year, { ...game.journey.jurisdiction, madrasReorganized: true });
-    if (World.key === "punjab" && decision.id === "partition") art = boundaryPreview(game.year, { punjabPartition: true });
-    if (World.key === "assam" && decision.id === "partition") art = boundaryPreview(game.year, { assamPartition: true });
-    if (decision.id === "assam-naga-hills") art = boundaryPreview(game.year, { assamNagaHills: true });
-    if (decision.id === "assam-nagaland") art = boundaryPreview(game.year, { assamNagaland: true });
-    if (decision.id === "assam-northeast") art = boundaryPreview(game.year, { assamReorganized: true });
-    if (decision.id === "central-eastern-states") art = boundaryPreview(game.year, { centralIntegrated: true });
-    if (decision.id === "central-reorganization") art = boundaryPreview(game.year, { centralReorganized: true });
     if (key === "gridIndustry" || key === "gridIrrigation") {
       art = `<svg class="decision-art" viewBox="0 0 200 90" aria-hidden="true">${openingArt[key === "gridIndustry" ? "trade" : "food"]}</svg>`;
     }
     const sector = decision.id === pondicherryDecisionId ? (key === "pondicherryFood" ? "food" : "trade") : undefined;
-    return { key, label, art, sector, effects: decision.details[key], price: decision.priced?.[key] ?? 0, transfer: key === "split" || key === "council" || division };
+    return { key, label, art, territory, sector, effects: decision.details[key], price: decision.priced?.[key] ?? 0, transfer: key === "split" || key === "council" || division };
   });
   showDecisionCards(`${game.year} · ${decision.id ? "Campaign chapter" : "Scenario decision"}`,
     decision.title, decision.description, options, (key) => {
       const updated = Campaign.decide(game, key);
       if (updated === game) return;
       game = updated;
+      if (regionalDecision) layer = "jurisdiction";
       if (division || ["punjab-capital", "madras-reorganization", "assam-northeast", "assam-dispur", "central-reorganization"].includes(decision.id)) {
         selected = campaignCapital(game);
         if (division) selectedProgramme = `${openingPrefix(game)}food`;
@@ -1611,6 +1640,7 @@ function showDecision(decision) {
           ReliefMap.reset();
         }
       }
+      if (regionalDecision) inspectSelection = true;
       persist();
       render();
       const next = decision.id === "independence" ? Campaign.nextDecision(game) : null;
@@ -1697,6 +1727,7 @@ byId("cabinet-guide").addEventListener("click", (event) => {
 });
 byId("jump").addEventListener("change", (event) => { if (event.target.value) selectSite(event.target.value); });
 byId("economy-sites").addEventListener("change", (event) => { if (event.target.value) selectSite(event.target.value); });
+byId("jurisdiction-towns").addEventListener("change", (event) => { if (event.target.value) selectSite(event.target.value); });
 byId("inspect-site").addEventListener("click", () => {
   if (layer === "economy") {
     inspectEconomy = !inspectEconomy;
@@ -1767,7 +1798,7 @@ byId("regions").addEventListener("click", () => showRegions());
 byId("chronicle").addEventListener("click", showChronicle);
 byId("neighbors").addEventListener("click", showNeighbors);
 byId("map-sources").addEventListener("click", () => showModal("Map references", "Sources and campaign scale", `
-  <p>Outlines use India State Stories’ digitization of the Census of India Administrative Atlas. The map uses the nearest relevant census outline at each historical transition.</p>
+  <p>${ReliefMap.hasOutlines(game) ? "Period outlines use India State Stories’ digitization of the Census of India Administrative Atlas. Jurisdiction markers show where the campaign assigns control." : "Jurisdiction markers show which administration controls each modeled settlement or work."}</p>
   <p>Shaded relief uses Mapzen Terrain Tiles. SRTM and GMTED2010 terrain data courtesy of the U.S. Geological Survey. ETOPO1 data courtesy of NOAA. Coast and major river lines are from Natural Earth.</p>
   ${World.key === "west-bengal" ? '<p>Hooghly and Damodar centerlines use OpenStreetMap data. Settlement locations were checked against GeoNames.</p><ul><li><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></li><li><a href="https://www.geonames.org/export/" target="_blank" rel="noopener">GeoNames</a></li></ul>' : ""}
   <p>Settlement positions and elevations are approximate. Programme sites, ownership and monsoon effects follow the campaign model.</p>
@@ -1779,6 +1810,7 @@ byId("help").addEventListener("click", showHelp);
 async function start() {
   try {
     await ReliefMap.init();
+    modal.style.setProperty("--jurisdiction-relief", `url("${await terrainImage()}")`);
   } catch (error) {
     console.error(error);
     byId("map").textContent = "The terrain renderer could not start. Open in Chrome with graphics acceleration enabled.";

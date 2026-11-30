@@ -1,4 +1,5 @@
 import snapshots from "./geography/founding.json";
+import atlasLand from "./atlas-land.json";
 
 const starts = {
   bihar: { name: "Bihar", kind: "British Indian province", pin: [333, 226], callout: [359, 197] },
@@ -32,12 +33,12 @@ export function nationalAtlas(selected, census = 1941) {
       <text x="${tx}" y="${ty}">${name}</text>
     </g>`).join("") : "";
   return `<div class="founding-chart">
-    <svg viewBox="0 0 565 532" role="img" aria-label="${hasOutlines ? `Indian subcontinent reference map, ${census} census outlines` : "Campaign starting locations"}">
+    <svg viewBox="0 0 565 532" role="img" aria-label="${hasOutlines ? `Indian subcontinent reference map, ${census} census outlines` : "Campaign starting locations on a physical map of the Indian subcontinent"}">
       <defs>
         <pattern id="atlas-grid" width="38" height="38" patternUnits="userSpaceOnUse"><path d="M38 0H0V38" fill="none" stroke="#536d62" stroke-opacity=".30" /></pattern>
         <radialGradient id="atlas-sea"><stop stop-color="#294640" /><stop offset="1" stop-color="#142725" /></radialGradient>
       </defs>
-      <rect width="565" height="532" fill="url(#atlas-sea)" /><rect width="565" height="532" fill="url(#atlas-grid)" />
+      <rect width="565" height="532" fill="url(#atlas-sea)" />${hasOutlines ? "" : `<path d="${atlasLand.path}" fill="#506658" stroke="#829486" stroke-width="1.1" fill-rule="evenodd" aria-hidden="true" />`}<rect width="565" height="532" fill="url(#atlas-grid)" />
       <g fill-rule="evenodd">${zones}</g>
       <g class="founding-context"><text x="46" y="112">${census === 1941 ? "NORTHWEST FRONTIER" : "WEST PAKISTAN"}</text>
         <text x="316" y="148">NEPAL</text><text x="400" y="212">BHUTAN</text>
@@ -47,6 +48,6 @@ export function nationalAtlas(selected, census = 1941) {
       <g class="founding-compass"><path d="M32 34V75M26 46l6-12 6 12" /><text x="29" y="26">N</text></g>
     </svg>
     <div class="founding-chart-caption">${hasOutlines ? `<span>${census} census reference</span><span>Mapped extent of present-day India</span>`
-      : "<span>Campaign starting locations</span><span>Historical outlines unavailable in this build</span>"}</div>
+      : `<span>Campaign starting locations · Physical coastline</span><a class="map-sources" href="${atlasLand.sourceUrl}" target="_blank" rel="noopener">Natural Earth</a>`}</div>
   </div>`;
 }
