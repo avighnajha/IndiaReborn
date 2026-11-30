@@ -165,6 +165,7 @@ function whyContent(report, previous) {
     ...(effect.powerIrrigation ? [["Powered irrigation", `+${effect.powerIrrigation}`]] : []),
     ...(report.training?.food ? [["Agricultural extension", `+${report.training.food}`]] : []),
     ...(development?.researchFood ? [["Agricultural research", `+${development.researchFood}`]] : []),
+    ...(report.fieldTrials?.food ? [[report.fieldTrials.title, `+${report.fieldTrials.food}`]] : []),
     ...(development?.waterYield ? [["Regional water network", `+${development.waterYield}`]] : []),
     ...(effect.weatherLoss ? [["Weather losses before protection", `−${effect.weatherLoss}`]] : []),
     ...(report.assam?.earthquakeLoss ? [["Earthquake damage", `−${report.assam.earthquakeLoss}`]] : []),
@@ -563,6 +564,22 @@ function priorityCard(report, allowMap) {
   </section>`;
 }
 
+function fieldTrialsCard(trial, latest) {
+  if (!trial) return "";
+  const { title, targetWeather, fields, food, years, required, opens, status, trained } = trial;
+  const sites = fields.length === 1 ? "1 field" : `${fields.length} fields`;
+  const result = status === "operating" ? food ? `${sites} used the methods this season.`
+    : `Methods are ready for ${targetWeather.toLowerCase()}.`
+    : !fields.length ? "No eligible trial fields remained in operation."
+      : opens ? `Methods in use from ${opens}.` : trained ? "Education funding paid for one year of trials." : "Trial work paused this year.";
+  return `<section class="brief-priority brief-field-trials" data-sector="education" data-status="${status}" aria-label="Crop field trial results">
+    <header class="brief-card-header"><h3>${escapeText(title)}</h3>${departmentBadge("education")}</header>
+    <dl><div><dt>Harvest gain</dt><dd>+${food} food</dd></div><div><dt>Funded trials</dt><dd>${years} / ${required} years</dd></div><div><dt>Operating sites</dt><dd>${sites}</dd></div></dl>
+    <p>${result}</p>
+    ${latest && fields.length ? '<button type="button" class="brief-programme-link" id="brief-trial-map">Locate trial fields <span aria-hidden="true">↗</span></button>' : ""}
+  </section>`;
+}
+
 function distributionCard(report) {
   const dispatch = report.reserveDispatch;
   if (!dispatch?.late) return "";
@@ -613,6 +630,7 @@ export function briefContent(report, previous, nextDecision, latest = true) {
   </div>
   ${metricStrip(report, previous)}
   ${showOpening ? openingInvestment(report, delivery, plan, report.completed.filter(({ programme }) => programme === delivery.id), latest) : ""}
+  ${fieldTrialsCard(report.fieldTrials, latest)}
   ${distributionCard(report)}
   ${bulkFreightResultMarkup(contract, { year: report.year, more: true })}
   ${report.regionalMandate ? mandateProgressMarkup(report.regionalMandate, { compact: true, review: latest }) : ""}

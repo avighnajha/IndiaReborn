@@ -76,7 +76,27 @@ Independent review compared holding and offering in 504 matched Standard turns a
 
 The installed Andhra Pradesh playthrough entered through the 1946 atlas and reached 1985. The 1982 forecast compared four spot loads when holding and three when offering, with identical home reserve of 43. Reloading preserved the offer. The brief reported three units covering shortages in the Andaman and Nicobar Islands and five rebuilding Tamil Nadu's reserves. The archived market map retained the exact shipments. The ending recorded 30 units distributed across the four seasons. Desktop and 430 px views exposed the same decision, results and routes.
 
-### Price series for implementation
+## Crop field trials from 1979
+
+The National Agricultural Research Project came into effect in 1979 and supported locally relevant research at state agricultural universities. The historical work focused on agriculture in different ecological zones, including food crops grown under rain-fed conditions. The campaign's two research directions, field selection, dates for choosing and harvest effects are modeled. [ICAR milestones](https://icar.gov.in/en/milestones) · [Project completion report, §§2.1–2.2](https://documents1.worldbank.org/curated/en/710131468035980319/pdf/multi-page.pdf#page=12)
+
+Starting in 1979, a cabinet with an operating agricultural institute can choose floodplain or dry-season trials. The Education tree gives notice in 1978. Applications close after 1981 and require a funded Education term covering the current and following years. The institute is the capstone of the agricultural extension path. Its team uses up to three existing irrigated growing areas. Floodplain trials favor high-exposure fields and dry-season trials start with the least flood-exposed fields. The application compares the actual footprints and the last ten resolved monsoons. Trial work is covered by the Education appropriation.
+
+Two funded years bring the methods into use the following year. A funding pause preserves work already done. Retained fields add two food each when the chosen weather occurs and the host institute remains in operation. The same harvest calculation feeds estimates, actual results, reserves and markets. Education can then end while validated methods stay in use. The annual brief identifies the sites and actual harvest gain, and the scorecard counts the seasons and food gained. Archive and short campaigns retain their existing opportunities.
+
+### Matched 1980 decisions
+
+The following runs branched from 1980 saves reached through the normal political, charter and programme actions. Education was chosen in 1980, or the cabinet waited to fund Trade or Food in 1981. Earlier Education terms can finish in time to make a later bid. That route requires preparing the institute and funding ahead of the deadline.
+
+| Campaign | Education trial outcome | Other 1980 directions |
+| --- | --- | --- |
+| Bihar, seed 1946, without the regional water network or cooperative depot | Dry-season trials added six food in each of 1982 and 1983. In 1982, harvest rose from 50 to 56 and closing reserves from 12 to 15 against Education with no trials. | Trade carried 30 bulk loads through 1985. Bihar's rivals took the award under Education. |
+| Orissa, seed 1951 | Floodplain trials added six food in both 1984 and 1985. Dry-season trials added six in 1983. | Trade carried 30 bulk loads. Food sent 22 units to other regions across 1982–85. |
+| Andhra Pradesh, seed 1946 | Dry-season trials added six food in each of 1982 and 1983. | Trade carried 30 bulk loads. Food sent 30 units. |
+
+These results distinguish the opportunities under an exclusive priority. Developed portfolios in these runs still met the original victory criteria. Further balance work should compare the choice across weaker starts and monsoon histories and review whether players value the reserve gains alongside freight and supply commitments.
+
+## Price series for implementation
 
 The RBI archival table publishes annual wholesale prices from FY 1952–53 through the campaign's ending and provides overlapping rows at each change of base. The all-commodity column can be linked by using 125.1 for FY 1961–62 on the 1952–53 base, 181.1 for FY 1970–71 on the 1961–62 base, and 281.3 for FY 1981–82 on the 1970–71 base. This yields a broad historical price scale. The table warns that commodity groups change composition between bases. Use the separate Economic Survey FY 1950–51 observation as early context and document the assumption for the years before the annual series. [RBI archival annual table](https://www.rbi.org.in/SCRIPTs/PublicationsView.aspx?id=8241) · [Economic Survey 1994–95, Table 0.1](https://www.indiabudget.gov.in/budget_archive/es1994-95/9%20Social%20Sectors.pdf)
 

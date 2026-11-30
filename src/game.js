@@ -33,6 +33,8 @@ import { economyRoles, economySites, siteResults } from "./site-economy.js";
 import { bulkFreightResultMarkup, freightBoardMarkup, freightContractMarkup } from "./freight-view.js";
 import "./freight-view.css";
 import { upcomingFreightContract } from "./neighbor-competition.js";
+import { fieldTrialDeadline, fieldTrialOpening, fieldTrialsVisible } from "./field-trials.js";
+import { fieldTrialsMarkup } from "./field-trials-view.js";
 import { campaignCapital, campaignEnd, campaignLengths, campaignName, foundingSaveKey, journeySettings, polityPhase, southernName, successorKey, targets } from "./journey.js";
 import { boundaryPreview, campaignBoundary, jurisdictionFor } from "./journey-map";
 import { currentJurisdictionMarkup, decisionJurisdictionMarkup, jurisdictionChanges, jurisdictionColors } from "./jurisdiction-view.js";
@@ -70,6 +72,7 @@ let inspectSelection = false;
 let inspectEconomy = false;
 let inspectWeather = false;
 let trainingPreview = null;
+let fieldTrialPreview = [];
 let selectedProgramme = "food";
 let selectedBasinTerms = "focused";
 let layer = "terrain";
@@ -642,7 +645,7 @@ function showDevelopmentTrees(focusDepartment = false, focusNode = null) {
   const overview = `${money(game.cash)} available · ${delivery ? `Works office occupied through ${delivery.finish}` : "Works office available"}`;
   showModal(`${Math.min(game.year, campaignEnd(game))} · Cabinet planning`, "Development trees",
     departmentTreeMarkup(developmentTrees(game), selectedDepartment, overview), [
-    ...(Campaign.cabinetPriority(game).available ? [choiceButton("Five-year priority", showCabinetPriority)] : []),
+    ...(Campaign.cabinetPriority(game).available ? [choiceButton("Five-year priority", () => showCabinetPriority())] : []),
     ...(selectedDepartment === "trade" && upcomingFreightContract(game)?.bulk ? [choiceButton("1981 bulk freight bid", showNeighbors)] : []),
     ...(selectedDepartment === "food" && reserveWindow(game) ? [choiceButton("Union food reserve", () => showUnionReserve(showDevelopmentTrees, "Back to Food & Water"))] : []),
     ...(selectedDepartment === "food" && distributionWindow(game) ? [choiceButton("Public distribution plan", showRelief)] : []),
@@ -675,6 +678,10 @@ function showDevelopmentTrees(focusDepartment = false, focusNode = null) {
       }
       if (id === "technical-intake") {
         showTechnicalIntake(true);
+        return;
+      }
+      if (id === "field-trials") {
+        showFieldTrials(true);
         return;
       }
       modal.close();
@@ -779,13 +786,13 @@ function showUnionReserve(back = null, label = "Return to map") {
   }
 }
 
-function showCabinetPriority() {
+function showCabinetPriority(back = returnToMap) {
   const model = Campaign.cabinetPriority(game);
   showModal(`${game.year} · Cabinet planning`, "Five-year priority", cabinetPlanMarkup(model), [
     ...(upcomingFreightContract(game)?.bulk ? [choiceButton("1981 bulk freight bid", showNeighbors)] : []),
     choiceButton("Development trees", () => showDevelopmentTrees()),
     choiceButton("Economy map", () => showPriorityMap()),
-    choiceButton("Return to map", returnToMap, true),
+    choiceButton(back === returnToMap ? "Return to map" : "Back to crop field trials", back, true),
   ]);
   modal.classList.add("opening-dialog");
   for (const button of byId("modal-content").querySelectorAll("[data-cabinet-plan]")) {
@@ -795,9 +802,41 @@ function showCabinetPriority() {
       game = next;
       persist();
       render();
-      showCabinetPriority();
+      showCabinetPriority(back);
     });
   }
+}
+
+function showFieldTrials(fromTree = false) {
+  const model = Campaign.fieldTrials(game);
+  if (!model) return;
+  showModal(`${model.year} · Education`, "Crop field trials", fieldTrialsMarkup(model), [
+    choiceButton(fromTree ? "Back to Education" : "Return to map", () => {
+      if (fromTree) showDevelopmentTrees(false, "field-trials");
+      else { returnToMap(); byId("field-trials").focus({ preventScroll: true }); }
+    }, true),
+  ]);
+  modal.classList.add("opening-dialog");
+  const content = byId("modal-content");
+  for (const button of content.querySelectorAll("[data-field-trial]")) {
+    button.addEventListener("click", () => {
+      const next = Campaign.chooseFieldTrials(game, button.dataset.fieldTrial);
+      if (next === game) return;
+      game = next;
+      fieldTrialPreview = [];
+      persist();
+      render();
+      showFieldTrials(fromTree);
+    });
+  }
+  for (const button of content.querySelectorAll("[data-field-trial-site]")) {
+    button.addEventListener("click", () => {
+      const option = model.options.find(({ id }) => id === button.closest("[data-trial-option]")?.dataset.trialOption);
+      const fields = model.record?.fields ?? option?.fields ?? [];
+      focusEconomySite(button.dataset.fieldTrialSite, fields);
+    });
+  }
+  content.querySelector("[data-field-trial-funding]")?.addEventListener("click", () => showCabinetPriority(() => showFieldTrials(fromTree)));
 }
 
 function showRegionalMandate(back = returnToMap, backLabel = "Return to map") {
@@ -875,6 +914,12 @@ function render() {
   byId("cabinet-priority").dataset.sector = priority.current?.id ?? "";
   byId("cabinet-priority").querySelector("small").textContent = priority.current
     ? `${priority.current.label} · ${priority.current.status === "paused" ? "Paused" : `to ${priority.current.ends}`}` : "Choose a focus →";
+  const fieldTrialsButton = byId("field-trials");
+  const trials = Campaign.fieldTrials(game, priority);
+  fieldTrialsButton.hidden = !trials;
+  if (trials) fieldTrialsButton.querySelector("small").textContent = trials.record?.status === "operating" ? "Methods in service →"
+    : trials.record?.status === "paused" ? "Trials paused →" : trials.record ? "Review progress →"
+      : game.year < fieldTrialOpening ? `Opens ${fieldTrialOpening} →` : `Choose by ${fieldTrialDeadline} →`;
   const mandate = Campaign.regionalMandate(game);
   const mandateButton = byId("regional-mandate");
   mandateButton.hidden = !mandate.available && !mandate.progress;
@@ -925,13 +970,15 @@ function render() {
   const selectedRoles = developedSites.find(({ hex }) => hex === selected)?.roles ?? [];
   const results = owned ? siteResults(latest, selected) : null;
   const production = results?.output != null ? `${results.output} workshop output` : "";
-  const harvest = results?.food != null ? `${results.food} food from irrigation` : "";
+  const harvest = results?.food != null ? `${results.food} food from local fields` : "";
   const resultsSummary = [production, harvest].filter(Boolean).join(" · ");
   const intakeSchool = owned && latest?.technicalIntake?.schools?.find(({ hex }) => hex === selected);
   const roleSummary = selectedRoles.map((role) => economyRoles[role].label).join(" · ");
   const workforce = owned && game.journey?.cabinet?.education?.[selected];
   const workforceNote = workforce ? `<p>${workforce.cohorts} trained ${workforce.cohorts === 1 ? "cohort" : "cohorts"} · ${workforce.years % 5}/5 funded years toward the next.</p>` : "";
-  const effects = (results?.workshopEffects.length ? `<ul aria-label="Effects on workshop output">${results.workshopEffects.map(({ label, units }) => `<li><b>${units > 0 ? "+" : ""}${units}</b> ${label}</li>`).join("")}</ul>` : "") + workforceNote;
+  const trialField = owned && latest?.fieldTrials?.fields.find(({ hex }) => hex === selected);
+  const trialNote = trialField ? `<p>${latest.fieldTrials.title} · +${trialField.food} food in ${latest.year}</p>` : "";
+  const effects = (results?.workshopEffects.length ? `<ul aria-label="Effects on workshop output">${results.workshopEffects.map(({ label, units }) => `<li><b>${units > 0 ? "+" : ""}${units}</b> ${label}</li>`).join("")}</ul>` : "") + workforceNote + trialNote;
   const floodSites = latest?.attribution?.food?.floodSites ?? [];
   const droughtSites = latest?.attribution?.food?.droughtSites ?? [];
   const floodImpact = layer === "weather" && floodSites.find(({ hex }) => hex === selected);
@@ -1058,7 +1105,12 @@ function render() {
     preview = { cells: trainingPath.sites.map(({ id }) => id), color: trainingTint };
   }
   const served = latest?.cabinetPriority;
-  if (layer === "economy" && served) {
+  const trialCells = fieldTrialPreview.filter(({ hex }) => game.owners[hex] === World.key).map(({ hex }) => hex);
+  if (layer === "economy" && trialCells.length) {
+    const color = departmentIdentity.education.color;
+    preview = { cells: trialCells, color };
+    key.push([`#${color.toString(16).padStart(6, "0")}`, "Crop trial fields"]);
+  } else if (layer === "economy" && served) {
     const focus = served.status === "funded" && served.id ? served.id : served.graduates ? "education" : null;
     const sources = focus === "food" ? served.sites.food : focus === "trade" ? served.sites.trade
       : focus ? served.sites.education.filter(({ cohorts }) => served.status === "funded" || cohorts) : [];
@@ -1247,6 +1299,10 @@ function nextBriefDecision(report) {
     advice: `Public distribution opens in ${distributionOpening}. Prepare a cooperative depot and a market-linked store, then fund the Food & Water priority.`,
     label: "Review Food & Water", open: () => { selectedDepartment = "food"; showDevelopmentTrees(); },
   };
+  if (game.year === fieldTrialOpening && fieldTrialsVisible(game) && game.journey.training?.id === "extension") return {
+    advice: "Build on agricultural extension. An operating institute and a funded Education term can test methods for flood or drought.",
+    label: "Compare crop field trials", open: () => showFieldTrials(),
+  };
   const tender = upcomingFreightContract(game);
   if (tender?.bulk && [tender.noticeYear, tender.start].includes(game.year)) return {
     advice: game.year === tender.start ? "Bulk freight is awarded this year. Review your linked terminal and Trade & Industry funding."
@@ -1315,10 +1371,11 @@ function showMonsoonMap(report) {
   byId("map").focus();
 }
 
-function focusEconomySite(hex) {
+function focusEconomySite(hex, trialFields = []) {
   modal.close();
   layer = "economy";
   trainingPreview = null;
+  fieldTrialPreview = trialFields;
   if (hex) selectSite(hex);
   else render();
   byId("map").focus();
@@ -1377,6 +1434,10 @@ function showReport(index = game.reports.length - 1) {
     modal.classList.add("opening-dialog");
   });
   byId("brief-priority-map")?.addEventListener("click", () => showPriorityMap(report));
+  byId("brief-trial-map")?.addEventListener("click", () => {
+    const fields = report.fieldTrials.fields.filter(({ hex }) => game.owners[hex] === World.key);
+    if (fields.length) focusEconomySite(fields[0].hex, fields);
+  });
   byId("brief-mandate-review")?.addEventListener("click", () => showRegionalMandate(() => showReport(index), "Back to annual brief"));
   for (const button of byId("modal-content").querySelectorAll("[data-brief-programme]")) {
     button.addEventListener("click", () => {
@@ -1475,7 +1536,7 @@ function showNeighbors() {
   ]);
   modal.classList.add("opening-dialog");
   byId("modal-content").querySelector("[data-freight-contract-trees]")?.addEventListener("click", openTradeTree);
-  byId("modal-content").querySelector("[data-freight-priority]")?.addEventListener("click", showCabinetPriority);
+  byId("modal-content").querySelector("[data-freight-priority]")?.addEventListener("click", () => showCabinetPriority());
   for (const offer of offers) {
     const slot = byId("modal-content").querySelector(`[data-partner="${offer.partner}"]`);
     if (!slot) continue;
@@ -1705,6 +1766,7 @@ for (const button of document.querySelectorAll("[data-layer]")) button.addEventL
   layer = button.dataset.layer;
   inspectWeather = layer === "weather";
   trainingPreview = null;
+  fieldTrialPreview = [];
   render();
 });
 byId("training-charter").addEventListener("click", (event) => {
@@ -1718,7 +1780,8 @@ byId("development-trees").addEventListener("click", () => {
 byId("relief").addEventListener("click", showRelief);
 byId("union-reserve").addEventListener("click", () => showUnionReserve());
 byId("technical-intake").addEventListener("click", () => showTechnicalIntake());
-byId("cabinet-priority").addEventListener("click", showCabinetPriority);
+byId("cabinet-priority").addEventListener("click", () => showCabinetPriority());
+byId("field-trials").addEventListener("click", () => showFieldTrials());
 byId("regional-mandate").addEventListener("click", () => showRegionalMandate());
 byId("cabinet-guide").addEventListener("click", (event) => {
   if (!event.target.closest("[data-guide-dismiss]")) return;

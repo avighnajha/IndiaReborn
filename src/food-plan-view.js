@@ -9,7 +9,7 @@ const number = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 const units = (value) => `${number.format(value)} ${value === 1 ? "unit" : "units"}`;
 
 function scenarioCard(scenario, demand, reserve) {
-  const { name, harvest, reserveUsed, gap, weatherLoss, protectedFood } = scenario;
+  const { name, harvest, reserveUsed, gap, weatherLoss, protectedFood, trialFood } = scenario;
   const fromHarvest = Math.min(demand, Math.max(0, harvest));
   const coverage = [
     ["harvest", "Harvest used", fromHarvest],
@@ -19,6 +19,7 @@ function scenarioCard(scenario, demand, reserve) {
   const details = [
     weatherLoss > 0 ? `${units(weatherLoss)} of weather loss before protection` : "",
     protectedFood > 0 ? `${units(protectedFood)} protected` : "",
+    trialFood > 0 ? `${units(trialFood)} added by field-tested methods` : "",
     harvest > demand ? `${units(harvest - demand)} in harvest surplus` : "",
     reserveUsed > 0 && reserve > reserveUsed ? `${units(reserve - reserveUsed)} left in reserve` : "",
   ].filter(Boolean);

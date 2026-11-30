@@ -119,6 +119,7 @@ function programmeNode(game, id, tier, current) {
 export function developmentTrees(game) {
   const training = Campaign.training(game);
   const intake = Campaign.technicalIntake(game);
+  const cropTrials = Campaign.fieldTrials(game);
   const current = activeProgramme(game);
   const partnership = planningPartnership(game);
   return departmentTracks(World, game).map(({ tiers, ...track }) => {
@@ -133,6 +134,15 @@ export function developmentTrees(game) {
         metric: "Match mature schools with linked workshops",
         status, statusLabel: intake.award ? status === "active" ? "Funded" : "Enrolled" : status === "available" ? "Applications open" : intake.status === "notice" ? `Apply in ${intake.deadline}` : "Review requirements",
         actionLabel: "Review intake",
+      });
+    }
+    if (track.id === "education" && cropTrials) {
+      const record = cropTrials.record;
+      const status = record ? record.status === "operating" ? "completed" : "active" : cropTrials.options.some(({ reason }) => !reason) ? "available" : "locked";
+      nodes.push({ id: "field-trials", tier: 4, title: "Crop field trials", icon: "research",
+        metric: record ? record.title : "Flood or drought resilience",
+        status, statusLabel: record ? `${record.years}/${record.required} funded years` : `Choose by ${cropTrials.deadline}`,
+        actionLabel: "Review trials",
       });
     }
     const option = partnership?.options.find(({ plan }) => plan.department === track.id);

@@ -179,7 +179,7 @@ const plans = {
     requires: "educationUniversity", charter: "extension",
     pitch: "Use field trials and crop research to expand the work of agricultural extension teams.",
     effect: "Adds 4 Skills and 3 food each year through agricultural research.",
-    next: "Open more irrigated growing areas to give extension teams places to work.",
+    next: "From 1979, a funded Education priority can validate crop methods on existing fields.",
   },
   foodDepot: {
     department: "food", tier: 3, kind: "foodDepot",

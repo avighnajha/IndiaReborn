@@ -153,6 +153,8 @@ The final Standard campaign freight award tests whether your connected industrie
 
 From the 1982 drought through the ending, a cabinet can offer food each year. Stores first protect six months at home. Food & Water funding and a cooperative depot let the cabinet use this season's surplus and rebuild other governments' reserves. The planning comparison shows the projected reserve and freight effects. The brief records actual shipments on the domestic map. [Public distribution rules and evidence](late-campaign-balance.md#public-distribution-after-the-1982-monsoon)
 
+Education can instead turn an agricultural institute and a funded five-year priority into crop methods for floods or drought. The programme connects the Education tree to operating growing areas. The cabinet compares past weather and candidate sites, and the annual brief shows the actual harvest gain. Earlier Education can complete the trials before the cabinet commits to freight or food distribution. [Crop field trial rules and matched campaigns](late-campaign-balance.md#crop-field-trials-from-1979)
+
 The western network puts shipping and railway capacity into the annual economy. The islands' pre-1970 monsoon interruptions change how much administration rice arrives from Calicut. After 1973, Maharashtra faces a second export gateway for nearby sugar and oilcake orders. Mormugao's rail slots for ore and food appear alongside the actual shipments. The annual brief points to each route when it changes. [Western shipping design and sources](national-coverage.md#western-coast-shipping)
 
 ### Bombay

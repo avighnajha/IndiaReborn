@@ -1,6 +1,38 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 
+test("crop trials require a fundable term and reward only retained fields in matching weather", async () => {
+  const { World } = await import("./src/scenario.js");
+  const { adoptFieldTrials, fieldTrialsPlan, resolveFieldTrials } = await import("./src/field-trials.js");
+  const farm = Object.values(World.tiles).find(({ flood, town }) => flood >= 2 && !town);
+  const position = { year: 1980, cash: 80, reports: [], journey: { end: 1985 } };
+  const current = { id: "education", status: "funded", starts: 1977, ends: 1981, remaining: 2, annualCost: 25 };
+  const sites = { institutes: [{ hex: World.capital }], farms: [{ hex: farm.id }] };
+  const plan = (game, term) => fieldTrialsPlan(game, { ...sites, priority: { current: term }, pending: false });
+  assert.ok(plan(position, null).options.every(({ reason }) => reason));
+  assert.ok(plan(position, { ...current, remaining: 1 }).options.every(({ reason }) => reason));
+  assert.equal(fieldTrialsPlan({ ...position, year: 1982 }, { ...sites, priority: { current } }), null);
+  const booked = adoptFieldTrials(position, plan(position, current), "flood");
+  assert.equal(booked.cash, position.cash);
+  assert.equal(position.journey.fieldTrial, undefined);
+  assert.equal(adoptFieldTrials(booked, plan(booked, current), "dry"), booked);
+
+  const resolve = (game, weather, spent, currentSites = sites) => resolveFieldTrials(game, {
+    ...currentSites, priority: { id: "education", spent }, weather,
+  });
+  assert.equal(resolve(booked, "Severe flood", 0).record.years, 0);
+  const first = resolve(booked, "Severe flood", 25);
+  assert.equal(first.report.food, 0);
+  const second = resolve({ ...booked, year: 1981, journey: { ...booked.journey, fieldTrial: first.record } }, "Severe flood", 25);
+  assert.equal(second.record.opens, 1982);
+  assert.equal(second.report.food, 0);
+  const inUse = { ...booked, year: 1982, journey: { ...booked.journey, fieldTrial: second.record } };
+  assert.equal(resolve(inUse, "Severe flood", 0).report.food, 2);
+  assert.equal(resolve(inUse, "Dry monsoon", 0).report.food, 0);
+  assert.equal(resolve(inUse, "Severe flood", 0, { ...sites, farms: [] }).report.food, 0);
+  assert.equal(resolve(inUse, "Severe flood", 0, { ...sites, institutes: [] }).report.status, "paused");
+});
+
 test("bulk freight awards reserve capacity, require annual funding and preserve older terms", async () => {
   const { bulkFreightOnTurn, competitiveFreight, contractPlayerBid, contractRivalBid, resolveFreightContract,
     upcomingFreightContract } = await import("./src/neighbor-competition.js");

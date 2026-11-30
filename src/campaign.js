@@ -18,6 +18,7 @@ import { dispatchOffer, dispatchWindow, distributionWindow, settleReserveDispatc
 import { acceptBayCharter, bayOpening, bayShippingPlan } from "./bay-shipping.js";
 import { playerMarketId } from "./national-market.js";
 import { sharePondicherryReserves } from "./coromandel.js";
+import { adoptFieldTrials, fieldTrialsPlan, fieldTrialsVisible, resolveFieldTrials } from "./field-trials.js";
 
 const outcomeWindowYears = 5;
 const productiveTarget = 4;
@@ -207,6 +208,19 @@ export const Campaign = (() => {
 
   function chooseCabinetPriority(game, id) {
     return adoptCabinetPlan(game, id, finance(game), cabinetContext(game, yearWorks(game).assets));
+  }
+
+  function fieldTrials(game, priority) {
+    if (!fieldTrialsVisible(game)) return null;
+    return fieldTrialsPlan(game, {
+      institutes: active(game, "agriculturalInstitute"), farms: active(game, "irrigation"),
+      priority: priority ?? cabinetPriority(game), pending: Boolean(nextDecision(game) || basinFloodDecision(game)),
+      bulkBid: Boolean(upcomingFreightContract(game)?.bulk),
+    });
+  }
+
+  function chooseFieldTrials(game, id) {
+    return adoptFieldTrials(game, fieldTrials(game), id);
   }
 
   function grantWindow(game) {
@@ -550,24 +564,34 @@ export const Campaign = (() => {
       waterForSites -= recovered;
       irrigationSites.find(({ hex }) => hex === site.hex).food += recovered;
     }
-    const priorityFood = irrigated.length * (priority?.foodPerFarm ?? 0);
-    let recoveryBudget = Math.min(irrigated.length * (priority?.recoverPerFarm ?? 0),
+    const priorityFood = irrigated.length * priority.effects.foodPerFarm;
+    let recoveryBudget = Math.min(irrigated.length * priority.effects.recoverPerFarm,
       Math.max(0, foodEffects.weatherLoss - foodEffects.protection - extensionRecovery - waterRecovery));
     let priorityRecovery = 0;
     for (const site of irrigationSites) {
       const flood = floodSites.find(({ hex }) => hex === site.hex);
-      const recovered = Math.min(recoveryBudget, priority?.recoverPerFarm ?? 0,
+      const recovered = Math.min(recoveryBudget, priority.effects.recoverPerFarm,
         monsoon === "Severe flood" ? flood?.lost ?? 0 : monsoon === "Dry monsoon" ? Infinity : 0);
       recoveryBudget -= recovered;
       priorityRecovery += recovered;
-      site.priority = (priority?.foodPerFarm ?? 0) + recovered;
+      site.priority = priority.effects.foodPerFarm + recovered;
       site.food += site.priority;
       if (flood) { flood.lost -= recovered; flood.protected += recovered; }
     }
-    const harvest = baseline + farms + powerIrrigation + extraFood + extensionRecovery + researchFood + waterYield + waterRecovery + priorityFood + priorityRecovery;
+    const trials = game.journey?.fieldTrial ? resolveFieldTrials(game, {
+      institutes: active(state, "agriculturalInstitute"), farms: irrigated, priority: priority.report, weather: monsoon,
+    }) : null;
+    const trialFood = trials?.report.food ?? 0;
+    if (trialFood) {
+      for (const field of trials.report.fields) {
+        const site = irrigationSites.find(({ hex }) => hex === field.hex);
+        site.food += field.food;
+      }
+    }
+    const harvest = baseline + farms + powerIrrigation + extraFood + extensionRecovery + researchFood + waterYield + waterRecovery + priorityFood + priorityRecovery + trialFood;
     const demand = Math.max(expanded ? 18 : economy.demandFloor, Math.floor(game.population) - (hasCouncil ? 7 : 0));
     return { harvest, demand, baseline, farms, expanded, extraFood, extensionRecovery, waterRecovery,
-      researchFood, waterYield, foodEffects, irrigationSites, earthquakeLoss, bankRepairs, priorityFood, priorityRecovery };
+      researchFood, waterYield, foodEffects, irrigationSites, earthquakeLoss, bankRepairs, priorityFood, priorityRecovery, trials };
   }
 
   function foodPlan(game) {
@@ -583,14 +607,15 @@ export const Campaign = (() => {
     const seasons = [["Typical monsoon", severeDry ? "Typical monsoon reference" : "Typical monsoon"]];
     if (warning) seasons.push([warning, severeDry ? "Drought outlook" : warning === "Severe flood" ? "If flooding occurs" : "If the monsoon is dry"]);
     const scenarios = seasons.map(([monsoon, name]) => ({ name,
-      ...harvestFor(game, state, monsoon, { successor, powerIrrigation, operating, priority: priority.effects }),
+      ...harvestFor(game, state, monsoon, { successor, powerIrrigation, operating, priority }),
     }));
     const { demand } = scenarios[0];
-    const cases = scenarios.map(({ name, harvest, foodEffects, extensionRecovery, waterRecovery, priorityRecovery }) => {
+    const cases = scenarios.map(({ name, harvest, foodEffects, extensionRecovery, waterRecovery, priorityRecovery, trials }) => {
       const needed = Math.max(0, demand - harvest);
       const reserveUsed = Math.min(game.reserve, needed);
       return { name, harvest, reserveUsed, gap: needed - reserveUsed, weatherLoss: foodEffects.weatherLoss,
-        protectedFood: foodEffects.protection + extensionRecovery + waterRecovery + priorityRecovery };
+        protectedFood: foodEffects.protection + extensionRecovery + waterRecovery + priorityRecovery,
+        ...(trials?.report.food ? { trialFood: trials.report.food } : {}) };
     });
     const authorization = game.relief?.year === game.year ? game.relief.budget : 0;
     const network = dispatchWindow(game) ? access(state) : null;
@@ -687,7 +712,7 @@ export const Campaign = (() => {
     const successor = successorRegion(game);
     const { powerCommitment, allocation, sharedPower, powerIrrigation, industrialPower } = powerEffects(game, state, successor);
     const { harvest, demand, baseline, farms, expanded, extraFood, extensionRecovery, waterRecovery,
-      researchFood, waterYield, foodEffects, irrigationSites, earthquakeLoss, bankRepairs, priorityFood, priorityRecovery } = harvestFor(game, state, monsoon, { successor, powerIrrigation, operating, priority: priority.effects });
+      researchFood, waterYield, foodEffects, irrigationSites, earthquakeLoss, bankRepairs, priorityFood, priorityRecovery, trials } = harvestFor(game, state, monsoon, { successor, powerIrrigation, operating, priority });
     const crisis = crisisSeverity(game, World.key) ? droughtDelivery(game, state, { harvest, demand, towns, reached, charterUpkeep, priorityCost }) : null;
     const crisisFood = crisis?.delivered ?? 0;
     const crisisCost = crisis?.cost ?? 0;
@@ -865,6 +890,7 @@ export const Campaign = (() => {
       report.foodCrisis = { ordered, delivered, cost, freightCapacityUsed };
     }
     if (game.year === distributionOpening && dry) report.lateDrought = { loss: Math.round(foodEffects.normalHarvest * dry) };
+    if (trials) report.fieldTrials = trials.report;
     if (dispatch) report.reserveDispatch = dispatch;
     const partnership = partnershipRecord(game);
     if (partnership) {
@@ -932,6 +958,7 @@ export const Campaign = (() => {
       population: Math.max(1, game.population + growth + (regional?.migration ?? 0)),
       ...(game.journey ? { journey: { ...game.journey, ...(regionalSettlement ? { partners: regionalSettlement.partners } : {}),
         ...(priority.cabinet ? { cabinet: priority.cabinet } : {}),
+        ...(trials ? { fieldTrial: trials.record } : {}),
         ...(union ? { unionReserve: { ...game.journey.unionReserve, stock: union.closing } } : {}),
       } } : {}),
       reports: [...game.reports, report],
@@ -995,6 +1022,7 @@ export const Campaign = (() => {
   return {
     saveKey, projects, policies, newGame, active, access, isConnected, cost, buildStatus, build, roadForecast, nextDecision, decide, outlook, finance, localReceipts, earnedReceipts, reportFunding, grantWindow, grantOffers, acceptGrant, advance, previewSeason, score, load, save, compactSaves,
     training, adoptTraining, technicalIntake, acceptTechnicalIntake, workshopSkillBonus, authorizeRelief, orderCrisisFood, pledgeReserve, validSave, freightContract, foodPlan, distributionComparison, unionReserve, acceptUnionReserve, cabinetPriority, chooseCabinetPriority, bayShipping, signBayShipping,
+    fieldTrials, chooseFieldTrials,
     regionalMandate: (game) => regionalMandate(game, targets(game).output, game.journey?.mandate && {
       food: active(game, "waterNetwork").length,
       education: active(game, "technicalInstitute").length + active(game, "agriculturalInstitute").length,

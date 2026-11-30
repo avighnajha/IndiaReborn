@@ -32,6 +32,8 @@ export function campaignOutcomes(reports, recent) {
     droughtYearsCovered: droughtReports.filter(({ shortage }) => !shortage).length,
     cohorts: (latest.cabinetPriority?.graduates ?? 0) - (latest.cabinetPriority?.newGraduates ?? 0),
     researchOutput: average(recent, ({ development }) => development?.researchOutput ?? 0),
+    trialFood: reports.reduce((total, report) => total + (report.fieldTrials?.food ?? 0), 0),
+    trialYears: reports.filter((report) => report.fieldTrials?.food > 0).length,
     linkedWorkshops: latest.siteEconomy?.workshops?.filter(({ market }) => market > 0).length,
     freightTerms: new Set(servicedContracts.map(({ start }) => start)).size,
     freightYears: servicedContracts.length,
@@ -46,7 +48,7 @@ const count = (value, singular, plural = `${singular}s`) => `${value} ${value ==
 export function campaignOutcomesMarkup(reports, recent, secureYears) {
   const outcome = campaignOutcomes(reports, recent);
   const { opening, closing, unionShipments, droughtReliefSent, distributionSent, distributionCovered, islandFood, timberLoads, droughtYears, droughtYearsCovered,
-    cohorts, researchOutput, linkedWorkshops, freightTerms, freightYears, bulkLoads, bulkReceipts } = outcome;
+    cohorts, researchOutput, trialFood, trialYears, linkedWorkshops, freightTerms, freightYears, bulkLoads, bulkReceipts } = outcome;
   const latest = recent.at(-1);
   const card = (sector, metric, label, facts) => {
     const max = Math.max(1, opening[metric], closing[metric]);
@@ -71,6 +73,7 @@ export function campaignOutcomesMarkup(reports, recent, secureYears) {
       ${card("education", "skills", "Skills in service", [
         cohorts && `${count(cohorts, "trained cohort")} in service in ${latest.year}`,
         researchOutput && `+${format.format(researchOutput)} output per year from research at the finish`,
+        trialFood && `${count(trialFood, "additional food unit")} from field-tested methods over ${count(trialYears, "season")}`,
       ])}
       ${card("trade", "output", "Annual workshop output", [
         linkedWorkshops !== undefined ? `${count(linkedWorkshops, "linked workshop")} in ${latest.year}` : `${count(latest.towns, "market town")} in ${latest.year}`,
