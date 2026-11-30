@@ -59,8 +59,6 @@ Use `--region central` for Central Provinces and Berar. The four outline phases 
 
 The input directory contains the 1941, 1951 and 1961 `India-State-Districts-YYYY.geojsonl` members of the historical release. It also contains `land.json`, `lakes.json`, and `rivers.json` from the Natural Earth GeoJSON distribution (`ne_10m_land`, `ne_10m_lakes`, `ne_10m_rivers_lake_centerlines`). Put Mapzen Terrarium tiles in the same directory as `dem-8-X-Y.png` from `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/8/X/Y.png`. The combined source coverage used 81°E–90°E and 21°N–29°N for Bihar, and 79.5°E–89°E and 16°N–24°N for Orissa.
 
-The browser loads the selected region's projected geometry and relief texture when its campaign opens. Bihar's alternate split and Mayurbhanj's local boundary are loaded with their respective campaigns. The national atlas loads when opened from the map.
-
 | Input | SHA-256 |
 | --- | --- |
 | 1941 archive | `2e5357b2f218ac8aa10de98cf2ba7c96404f314b729cba43ab273ef859b5b60e` |
@@ -70,3 +68,16 @@ The browser loads the selected region's projected geometry and relief texture wh
 | Natural Earth land | `1ac90796408bc6ad6911d69448485d3c4dbf2190370080368a09976e1c9f7416` |
 | Natural Earth lakes | `2d036f53dedec578001c5c30c2959ee7d4eebc1306900fa4367c49929ec8f2d9` |
 | Natural Earth rivers | `bb854a900ecbd3b408df46d5e16e3e0f974ba55993f9d8b5c26e855273c0905a` |
+
+## Production startup
+
+The 1946 atlas opens directly on a fresh visit. Entering a campaign starts downloads for the map renderer, projected geometry and WebP relief together. Bihar's alternate split and Mayurbhanj's local boundary are loaded with their respective campaigns. When regional loading fails, the player can retry or choose another region from the atlas.
+
+The local launcher served both production builds to headless Chrome with cache disabled, a 4× CPU slowdown, 100 ms latency and 1.6 Mbps download bandwidth. Times are medians of three loads. Payload is the uncompressed resource body size before the corresponding view was usable.
+
+| Entry | Previous time | Updated time | Previous payload | Updated payload |
+| --- | ---: | ---: | ---: | ---: |
+| 1946 atlas | 19.0 s | 6.3 s | 1,501 kB | 654 kB |
+| Direct Bihar cabinet briefing | 14.2 s | 12.5 s | 1,416 kB | 1,323 kB |
+
+The atlas requested zero regional map, terrain or WebGL assets. The browser review also exercised keyboard dismissal into the Bihar archive, archive and founding save resume, Mayurbhanj's first budget and annual brief, and atlas recovery with WebP downloads blocked. These runs cover startup in Chrome. Camera frame times, other browsers and target hardware still need release measurements.

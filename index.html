@@ -7,15 +7,19 @@
   <title>India: Alternate Futures</title>
   <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body data-regional-loading>
   <p id="launch-note" hidden>Open <strong>Play India.cmd</strong> in the project folder to start the game.</p>
   <header class="topbar">
     <div class="brand"><span aria-hidden="true">◈</span><div><strong>India: Alternate Futures</strong><small>Regional strategy</small></div></div>
-    <div class="top-actions"><span id="save-status" role="status"></span><button type="button" id="regions">Campaign atlas</button><button type="button" id="chronicle" hidden>Chronicle</button><button type="button" id="neighbors" hidden>Neighbors</button><button type="button" id="finance">Budget office</button><button type="button" id="help">How to play</button><button type="button" id="new-game">New campaign</button></div>
+    <div class="top-actions" inert><span id="save-status" role="status"></span><button type="button" id="regions">Campaign atlas</button><button type="button" id="chronicle" hidden>Chronicle</button><button type="button" id="neighbors" hidden>Neighbors</button><button type="button" id="finance">Budget office</button><button type="button" id="help">How to play</button><button type="button" id="new-game">New campaign</button></div>
   </header>
-  <main>
+  <div id="launch-panel" class="launch-panel">
+    <p id="launch-message" role="status">Opening India: Alternate Futures…</p>
+    <div id="launch-recovery" hidden><button type="button" id="retry-region">Reload region</button> <button type="button" id="launch-atlas">Campaign atlas</button></div>
+  </div>
+  <main inert>
     <section class="overview" aria-labelledby="title">
-      <div><p id="campaign-edition" class="kicker"></p><h1 id="title"></h1></div>
+      <div><p id="campaign-edition" class="kicker"></p><h1 id="title" tabindex="-1"></h1></div>
       <p id="campaign-line"></p>
       <div class="timeline"><div><span>Planning year</span><strong id="year"></strong></div><progress id="progress" max="20" value="0" aria-label="Campaign progress"></progress></div>
     </section>
@@ -72,7 +76,7 @@
     <p class="footnote">Relief, period borders and scenario decisions are simplified for play. The Budget office links to fiscal references.</p>
   </main>
   <dialog id="modal" aria-labelledby="modal-title"><div class="modal-inner"><p id="modal-kicker" class="kicker"></p><h2 id="modal-title" tabindex="-1"></h2><div id="modal-content"></div><div id="modal-actions" class="modal-actions"></div></div></dialog>
-  <script>if (location.protocol === 'file:') document.getElementById('launch-note').hidden = false;</script>
+  <script>if (location.protocol === 'file:') { document.getElementById('launch-note').hidden = false; document.getElementById('launch-panel').hidden = true; }</script>
   <script type="module" src="/src/game.js"></script>
 </body>
 </html>

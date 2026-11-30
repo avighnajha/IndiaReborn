@@ -1,6 +1,6 @@
-import { Application, Assets, Container, Graphics, type Texture, type Ticker } from 'pixi.js';
+import { Application, Container, Graphics, Texture, type Ticker } from 'pixi.js';
 import { Campaign } from './campaign.js';
-import { geography, loadGeography, terrainImage } from './geography';
+import { geography } from './geography';
 import { campaignBoundary, jurisdictionFor, type Jurisdiction } from './journey-map';
 import { jurisdictionColors, jurisdictionKind } from './jurisdiction-view.js';
 import { World } from './scenario.js';
@@ -169,8 +169,7 @@ function wireInput() {
   });
 }
 
-async function init() {
-  const [, texture] = await Promise.all([loadGeography(), terrainImage().then((image) => Assets.load<Texture>(image))]);
+async function init(terrain: HTMLImageElement) {
   sites = allTiles.map((tile) => ({ tile, point: center(tile) }));
   const channels = riverChannels();
   channelSegments = channels.flatMap(({ points, size }) => points.slice(1).map(([x, y], index) => {
@@ -181,7 +180,7 @@ async function init() {
     background: World.mapKey === "orissa" ? 0x254448 : 0x283b34, antialias: true, resolution: Math.min(devicePixelRatio || 1, 2), autoDensity: true, autoStart: false });
   app.canvas.setAttribute('aria-hidden', 'true');
   host.replaceChildren(app.canvas);
-  const landscape = drawLandscape(texture, channels);
+  const landscape = drawLandscape(Texture.from(terrain), channels);
   roadLayer = landscape.roads;
   reservoirLayer = landscape.reservoirs;
   labelLayer = landscape.notes;

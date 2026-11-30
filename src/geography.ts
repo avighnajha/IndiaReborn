@@ -1,4 +1,12 @@
 import { World } from './scenario.js';
+import assamRelief from './geography/assam.webp';
+import biharRelief from './geography/bihar.webp';
+import bengalRelief from './geography/west-bengal.webp';
+import bombayRelief from './geography/bombay.webp';
+import centralRelief from './geography/central.webp';
+import madrasRelief from './geography/madras.webp';
+import orissaRelief from './geography/orissa.webp';
+import punjabRelief from './geography/punjab.webp';
 
 export type Point = [number, number];
 
@@ -45,15 +53,13 @@ export async function loadGeography() {
   geography = { ...data, points };
 }
 
-export async function terrainImage(): Promise<string> {
-  const asset = World.mapKey === 'central' ? await import('./geography/central.webp?inline')
-    : World.mapKey === 'assam' ? await import('./geography/assam.webp?inline')
-    : World.mapKey === 'madras' ? await import('./geography/madras.webp?inline')
-    : World.mapKey === 'punjab' ? await import('./geography/punjab.webp?inline')
-    : World.mapKey === 'bombay' ? await import('./geography/bombay.webp?inline')
-    : World.mapKey === 'west-bengal' ? await import('./geography/west-bengal.webp?inline')
-    : isOrissa ? await import('./geography/orissa.webp?inline') : await import('./geography/bihar.webp?inline');
-  return asset.default;
+const reliefImages: Record<string, string> = {
+  assam: assamRelief, bihar: biharRelief, bombay: bombayRelief, central: centralRelief,
+  madras: madrasRelief, orissa: orissaRelief, punjab: punjabRelief, 'west-bengal': bengalRelief,
+};
+
+export function terrainImage(): string {
+  return reliefImages[World.mapKey];
 }
 
 export function outlineFor(year: number, settlement?: string): Outline {

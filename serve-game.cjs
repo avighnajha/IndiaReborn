@@ -8,7 +8,7 @@ const host = '127.0.0.1';
 const port = Number(process.env.INDIA_FUTURES_PORT ?? 4173);
 const address = `http://${host}:${port}`;
 const root = resolve(__dirname, 'dist');
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp' };
 const open = process.argv.includes('--open');
 
 function openBrowser() {
@@ -39,7 +39,7 @@ async function serve(request, response) {
   }
   response.writeHead(200, { 'Content-Type': types[extname(filename)], 'Content-Length': info.size,
     'Cache-Control': filename.endsWith('index.html') ? 'no-cache' : 'public, max-age=31536000, immutable',
-    'X-Game': 'india-alternate-futures', 'X-Content-Type-Options': 'nosniff' });
+    'X-Game': 'india-alternate-futures', 'X-Game-Assets': 'webp', 'X-Content-Type-Options': 'nosniff' });
   if (request.method === 'HEAD') response.end();
   else createReadStream(filename).on('error', () => response.destroy()).pipe(response);
 }
@@ -61,7 +61,11 @@ async function main() {
     if (error.code === 'EADDRINUSE' && open) {
       const existing = await fetch(address, { method: 'HEAD', signal: AbortSignal.timeout(1500) }).catch(() => null);
       if (existing?.headers.get('x-game') === 'india-alternate-futures') {
-        openBrowser();
+        if (existing.headers.get('x-game-assets') === 'webp') openBrowser();
+        else {
+          console.error('Close the previous game launcher, then reopen Play India.cmd to load the update.');
+          process.exitCode = 1;
+        }
         return;
       }
     }

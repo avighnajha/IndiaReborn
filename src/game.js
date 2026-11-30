@@ -36,8 +36,7 @@ import { upcomingFreightContract } from "./neighbor-competition.js";
 import { campaignCapital, campaignEnd, campaignLengths, campaignName, foundingSaveKey, journeySettings, polityPhase, southernName, successorKey, targets } from "./journey.js";
 import { boundaryPreview, campaignBoundary, jurisdictionFor } from "./journey-map";
 import { currentJurisdictionMarkup, decisionJurisdictionMarkup, jurisdictionChanges, jurisdictionColors } from "./jurisdiction-view.js";
-import { terrainImage } from "./geography";
-import { ReliefMap } from "./map";
+import { loadGeography, terrainImage } from "./geography";
 import { openingArt, openingComparison, openingEffects, openingScenarios } from "./opening.js";
 import { accelerateProgramme, accelerationQuote, activeProgramme, approveProgramme, basinAgreementsFor, basinFloodDecision, basinNameFor, partnershipRecord, partnershipWindow, planningPartnership, programmeCommissioned, programmeFootprint, programmeQuote, programmeRequirements, programmes, respondToBasinFlood, visibleProgrammes } from "./programmes.js";
 
@@ -50,6 +49,7 @@ const byId = (id) => document.getElementById(id);
 const initialSite = World.capital;
 const params = new URLSearchParams(location.search);
 const founding = params.get("campaign") === "founding" || World.foundingOnly;
+const atlasFirst = !founding && !params.has("region") && !params.has("campaign");
 const newJourney = founding && params.get("new") === "1";
 const openingKey = founding ? `${foundingSaveKey(World.key)}-briefing` : World.key === "bihar"
   ? "india-alternate-futures-programme-opening-seen" : `india-alternate-futures-programme-opening-seen-${World.key}`;
@@ -64,6 +64,7 @@ const mapLayers = {
 };
 const modal = byId("modal");
 let game;
+let ReliefMap;
 let selected = initialSite;
 let inspectSelection = false;
 let inspectEconomy = false;
@@ -86,7 +87,7 @@ const successorNames = { gujarat: "Gujarat", maharashtra: "Maharashtra", punjab:
 const openingPrefix = (game) => successorPrefixes[successorKey(game)] ?? "";
 
 try {
-  Campaign.compactSaves(localStorage);
+  if (!atlasFirst) Campaign.compactSaves(localStorage);
   if (!newJourney) game = Campaign.load(localStorage, founding);
   openingSeen = !newJourney && localStorage.getItem(openingKey) === "1";
   guideDismissed = !newJourney && localStorage.getItem(guideKey) === "1";
@@ -163,8 +164,9 @@ function enterCampaign(region, mode, settings) {
 }
 
 async function showRegions(initial = World.key) {
-  const { nationalAtlas, startKind } = await import("./founding-atlas.js");
-  const { nationalCoverageMarkup } = await import("./national-coverage.js");
+  const [{ nationalAtlas, startKind }, { nationalCoverageMarkup }] = await Promise.all([
+    import("./founding-atlas.js"), import("./national-coverage.js"),
+  ]);
   let region = initial;
   const roster = Object.entries(territories).map(([key, info]) =>
     `<button type="button" class="founding-start" data-start="${key}" aria-pressed="false"><strong>${info.name}</strong><small>${startKind(key)}</small></button>`).join("");
@@ -234,7 +236,7 @@ async function showRegions(initial = World.key) {
       const state = key === "madras" ? southernName(saved) : successorNames[successorKey(saved)];
       const status = saved.year > saved.journey.end ? `Review completed campaign${state ? ` · ${state}` : ""}` : `Resume ${saved.year} campaign${state ? ` · ${state}` : ""}`;
       buttons.unshift(choiceButton(status, () => {
-        if (founding && key === World.key) {
+        if (founding && key === World.key && ReliefMap) {
           if (saved.year > saved.journey.end) showResults();
           else modal.close();
         }
@@ -242,7 +244,7 @@ async function showRegions(initial = World.key) {
       }, true));
     }
     if (archive) buttons.push(choiceButton(`Resume earlier regional save · ${Math.min(archive.year, World.end)}`, () => {
-      if (!founding && key === World.key) modal.close();
+      if (!founding && key === World.key && (ReliefMap || byId("launch-recovery").hidden)) modal.close();
       else enterCampaign(key, "archive");
     }));
     byId("atlas-actions").replaceChildren(...buttons);
@@ -1745,9 +1747,9 @@ byId("indicators").addEventListener("click", (event) => {
 });
 byId("zoom-in").addEventListener("click", () => ReliefMap.zoom(0.78, selected));
 byId("zoom-out").addEventListener("click", () => ReliefMap.zoom(1.28));
-byId("reset-map").addEventListener("click", ReliefMap.reset);
+byId("reset-map").addEventListener("click", () => ReliefMap.reset());
 byId("trade-policy").addEventListener("change", (event) => { game = { ...game, policy: event.target.value }; persist(); render(); });
-byId("skip-season").addEventListener("click", ReliefMap.skip);
+byId("skip-season").addEventListener("click", () => ReliefMap.skip());
 modal.addEventListener("cancel", () => {
   if (!modal.querySelector(".opening-paths")) return;
   acknowledgeOpening();
@@ -1808,18 +1810,53 @@ byId("new-game").addEventListener("click", confirmNew);
 byId("help").addEventListener("click", showHelp);
 
 async function start() {
+  if (atlasFirst) {
+    try {
+      await showRegions();
+      byId("launch-panel").hidden = true;
+      modal.addEventListener("close", () => void openRegionalMap(), { once: true });
+      return;
+    } catch (error) {
+      console.error(error);
+    }
+  }
+  await openRegionalMap();
+}
+
+async function openRegionalMap() {
+  byId("launch-panel").hidden = false;
+  byId("launch-message").textContent = `Loading the ${campaignName(game)} regional map…`;
+  if (atlasFirst) {
+    try { Campaign.compactSaves(localStorage); } catch { storageIssue = true; }
+  }
   try {
-    await ReliefMap.init();
-    modal.style.setProperty("--jurisdiction-relief", `url("${await terrainImage()}")`);
+    const terrain = new Image();
+    terrain.src = terrainImage();
+    const [{ ReliefMap: renderer }] = await Promise.all([import("./map"), loadGeography(), terrain.decode()]);
+    await renderer.init(terrain);
+    ReliefMap = renderer;
+    modal.style.setProperty("--jurisdiction-relief", `url("${terrain.src}")`);
   } catch (error) {
     console.error(error);
-    byId("map").textContent = "The terrain renderer could not start. Open in Chrome with graphics acceleration enabled.";
+    byId("launch-message").textContent = "The regional map could not load. Reload the region or choose a campaign from the atlas.";
+    byId("launch-recovery").hidden = false;
+    byId("retry-region").focus();
+    return;
   }
+  byId("launch-panel").hidden = true;
+  document.body.removeAttribute("data-regional-loading");
+  document.querySelector("main").inert = false;
+  document.querySelector(".top-actions").inert = false;
   render();
   if (World.key === "mayurbhanj" && game.journey?.jurisdiction?.settlement !== "merger") ReliefMap.zoom(.55, initialSite);
-  if (!founding && !params.has("region") && !params.has("campaign")) showRegions();
+  if (atlasFirst) byId("title").focus({ preventScroll: true });
   else if (!openingSeen && game.year === World.start && !game.assets.length) showOpening();
   else if (founding && game.year > campaignEnd(game)) showResults();
 }
+
+byId("retry-region").addEventListener("click", () => location.reload());
+byId("launch-atlas").addEventListener("click", () => {
+  showRegions().catch(() => { byId("launch-message").textContent = "The campaign atlas could not load. Reload the page to try again."; });
+});
 
 void start();
