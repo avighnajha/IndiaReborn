@@ -645,6 +645,11 @@ export const Campaign = (() => {
     return resolveYear(game);
   }
 
+  function previewSeason(game, scenario) {
+    const resolved = resolveYear(game, scenario);
+    return resolved === game ? null : resolved.reports.at(-1);
+  }
+
   function distributionComparison(game, dispatch) {
     if (!dispatch?.late || !dispatch.limit) return null;
     const scenario = monsoonWarning(game) ?? "Typical monsoon";
@@ -841,6 +846,7 @@ export const Campaign = (() => {
         })?.[0]
         : null;
       delivery = { id, finish, nextWorkYear: Number.isFinite(nextWork) ? game.year + nextWork : null, followOn: followOn ?? null };
+      if (programme.approved === game.year && programmes[id]?.opening) delivery.approvedCost = programme.cost;
       if (programme.terms && programme.approved === game.year) {
         const { agreement, union } = programme.terms;
         delivery.funding = { agreement, union, state: programme.cost, stateName: campaignName(game) };
@@ -987,7 +993,7 @@ export const Campaign = (() => {
   }
 
   return {
-    saveKey, projects, policies, newGame, active, access, isConnected, cost, buildStatus, build, roadForecast, nextDecision, decide, outlook, finance, localReceipts, earnedReceipts, reportFunding, grantWindow, grantOffers, acceptGrant, advance, score, load, save, compactSaves,
+    saveKey, projects, policies, newGame, active, access, isConnected, cost, buildStatus, build, roadForecast, nextDecision, decide, outlook, finance, localReceipts, earnedReceipts, reportFunding, grantWindow, grantOffers, acceptGrant, advance, previewSeason, score, load, save, compactSaves,
     training, adoptTraining, technicalIntake, acceptTechnicalIntake, workshopSkillBonus, authorizeRelief, orderCrisisFood, pledgeReserve, validSave, freightContract, foodPlan, distributionComparison, unionReserve, acceptUnionReserve, cabinetPriority, chooseCabinetPriority, bayShipping, signBayShipping,
     regionalMandate: (game) => regionalMandate(game, targets(game).output, game.journey?.mandate && {
       food: active(game, "waterNetwork").length,

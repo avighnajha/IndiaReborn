@@ -266,8 +266,12 @@ dialog::backdrop { background: #0b120ed2; }
 .opening-dialog { width: min(860px, calc(100% - 28px)); }
 .regions-dialog { width: min(680px, calc(100% - 28px)); }
 .opening-lede { color: var(--subtle); max-width: 62ch; }
-.opening-stages { display: flex; flex-wrap: wrap; gap: 5px 14px; list-style: none; padding: 0; margin: 13px 0 10px; color: var(--gold); font-size: .75rem; font-weight: 700; }
 .opening-paths { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.opening-lede + .opening-paths { margin-top: 12px; }
+.opening-weather { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; margin: 12px 0; padding: 9px 12px; border: 1px solid #516658; border-radius: 6px; background: #253931; }
+.opening-weather label { color: #e9dec4; font-weight: 700; font-size: .84rem; }
+.opening-weather select { color: #f5e6c0; font-size: .84rem; }
+#opening-hold { flex-basis: 100%; margin: 0; font-size: .78rem; color: var(--subtle); }
 .region-picker { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 16px; }
 .founding-dialog { width: min(1110px, calc(100% - 28px)); }
 .founding-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); gap: 18px; align-items: start; margin-top: 16px; }
@@ -329,17 +333,26 @@ dialog::backdrop { background: #0b120ed2; }
 @media (max-width: 750px) { .founding-layout { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 930px) { .topbar, .top-actions { flex-wrap: wrap; } }
 .opening-path { display: flex; flex-direction: column; min-width: 0; background: var(--panel-dark); border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
-.opening-path svg { display: block; width: 100%; aspect-ratio: 200 / 90; background: #324942; border-bottom: 1px solid var(--line); }
+.opening-illustration { display: block; width: 100%; height: 74px; background: #324942; border-bottom: 1px solid var(--line); }
 .opening-path-copy { flex: 1; padding: 9px; }
 .opening-path-copy h3 { font: bold 1.18rem var(--serif); color: #eee7d2; margin: 3px 0 5px; }
 .opening-path-copy > p:not(.kicker) { color: var(--subtle); font-size: .79rem; }
 #modal-content .opening-path-copy .opening-chain { color: var(--gold); font-weight: 650; margin-top: 10px; }
 #modal-content .opening-path-copy .opening-cost { font-size: .73rem; margin-top: 5px; }
-.opening-path > button { margin: 0 9px 9px; text-align: left; font-size: .75rem; color: #f7e3af; border-color: #796743; background: #3e3c2b; }
+.opening-schedule { list-style: none; margin: 8px 0; padding: 0; }
+.opening-schedule li { display: flex; align-items: center; gap: 7px; min-height: 22px; font-size: .75rem; }
+.opening-schedule time { border-inline-start: 2px solid var(--sector-accent); padding-inline-start: 6px; color: #f0e6cd; font-weight: 700; font-variant-numeric: tabular-nums; }
+.opening-schedule span { color: var(--subtle); }
+.opening-effects { margin: 8px 0 0; padding-top: 5px; border-top: 1px solid var(--line); font-size: .78rem; }
+.opening-effects div { display: flex; justify-content: space-between; align-items: baseline; gap: 7px; min-height: 21px; }
+.opening-effects dd { margin: 0; color: var(--subtle); font-variant-numeric: tabular-nums; }
+.opening-effects dd[data-changed="true"] { color: var(--sector-accent); font-weight: 750; }
+.opening-path > button { margin: 0 9px 9px; min-height: 38px; text-align: left; font-size: .78rem; color: #f7e3af; border-color: #796743; background: #3e3c2b; }
 .opening-disclaimer { margin-top: 10px; font-size: .76rem; color: var(--subtle); }
+#locate-opening-sites { margin: 0 0 6px; padding: 0; min-height: 29px; border: 0; color: var(--sector-accent); background: transparent; text-decoration: underline; font-size: .8rem; }
 @media (max-width: 650px) {
   .opening-paths { grid-template-columns: minmax(0, 1fr); }
-  .opening-path svg { height: 68px; aspect-ratio: auto; }
+  .opening-illustration { height: 55px; }
 }
 .fiscal-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 .fiscal-summary > div, .grant-card { padding: 10px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel-dark); }

@@ -1,6 +1,6 @@
 # India Alternate Futures Current Design
 
-Updated 24 November 2026. The original design and [implementation handoff](India_Alternate_Futures_Codex_Handoff.md) are the baseline. The decisions below record where subsequent play and feedback have changed the approach. Items marked proposed are ready for discussion before implementation.
+Updated 30 November 2026. The original design and [implementation handoff](India_Alternate_Futures_Codex_Handoff.md) are the baseline. The decisions below record where subsequent play and feedback have changed the approach. Items marked proposed are ready for discussion before implementation.
 
 ## Core thesis
 
@@ -19,6 +19,7 @@ For every gameplay sprint, name the player's decision, the plausible alternative
 | Area | Current decision | Relationship to original handoff |
 | --- | --- | --- |
 | Campaign and agency | One year per turn, with seasonal effects. The player is a continuing regional steward. Nine campaigns start in 1946. Punjab's short campaign ends in 1970, five years later than the other short campaigns. All long campaigns finish in 1985. | Retains the decision register and annual cadence in sections 2, 5 and 6. The founding campaign has separate autosaves from the earlier regional scenarios. |
+| First budget | Try typical, flood and dry conditions for Food, Trade and Education against the same opening budget held in reserve. The preview uses the annual model. Dated delivery shows when the benefits can begin, with political choices and actual weather resolved during play. The brief connects spending and delivered works to the operating map. | Teaches the campaign using an optional briefing on the first real decision. Dismissal and programme approvals persist independently. |
 | Development | Players approve regional programmes, set budget and policy, and decide whether to accelerate delivery. The works office places individual works. | Changes the interaction in sections 5, 6 and 11 from routine placement to commitments at corridor, district or basin scale. The underlying geography still affects results. |
 | Seasonal pressure | The annual monsoon drives local food production. In the [1965–66 drought](food-crisis.md), Bihar and Orissa can rely on earlier farms and stores or purchase finite Union deliveries. Connected stores throughout the campaign can send surplus to simulated shortages through routes with capacity. | Makes weather, supply and the consequences of earlier storage and market investments visible in the map and brief. |
 | Finance and politics | Show nominal rupees in lakh and crore. Use sourced fiscal anchors for the playable development envelope. Keep occasional negotiations and conditional political events. | Retains scarcity, player agency and light political management. [Fiscal source notes](fiscal-sources.md) distinguish historical records from modeled allocations and project prices. |

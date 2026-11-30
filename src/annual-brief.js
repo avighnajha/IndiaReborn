@@ -322,7 +322,7 @@ function regionalContext(report) {
   </div></details>`;
 }
 
-function changeRows(report, previous) {
+function changeRows(report, previous, openingShown) {
   const changes = [];
   const add = (sector, title, description, programme) => changes.push({ sector, title, description, programme });
   const rail = report.regional?.coromandel;
@@ -411,7 +411,7 @@ function changeRows(report, previous) {
   const delivery = report.attribution?.programme;
   const plan = delivery && programmes[delivery.id];
   const sector = plan && programmeDepartment(World, null, delivery.id, plan)?.id;
-  if (plan) {
+  if (plan && !openingShown) {
     const followOn = programmes[delivery.followOn]?.title;
     const partnership = report.partnership?.id === delivery.id ? report.partnership : null;
     if (delivery.finish === report.year) add(sector, plan.title, partnership ? `${partnership.delivered ? "Completed. " : ""}${partnershipEffect(partnership)}`
@@ -588,14 +588,31 @@ function distributionCard(report) {
   </section>`;
 }
 
+function openingInvestment(report, delivery, plan, works, latest) {
+  const { id, finish, nextWorkYear, approvedCost, followOn } = delivery;
+  const { id: sector, label } = programmeDepartment(World, null, id, plan);
+  const opened = works.length ? `${works.length} ${works.length === 1 ? "work" : "works"} opened` : "No works opened this year";
+  const next = finish === report.year ? `Completed in ${finish}` : `Next works due ${nextWorkYear ?? finish}`;
+  return `<section class="brief-opening-investment" data-sector="${sector}" aria-labelledby="brief-opening-title">
+    <div>${departmentBadge(sector, label)}<h3 id="brief-opening-title">${escapeText(plan.title)}</h3></div>
+    <div class="brief-opening-delivery"><strong>${opened}</strong><span>${[next, Number.isFinite(approvedCost) ? `${money(approvedCost)} committed` : ""].filter(Boolean).join(" · ")}</span></div>
+    ${latest ? `<button type="button" class="brief-programme-link" ${works.length ? 'id="brief-opening-works"' : `data-brief-programme="${escapeText(id)}"`}>${works.length ? "Locate works" : "View programme"} <span aria-hidden="true">↗</span></button>` : ""}
+    ${followOn && programmes[followOn] ? `<p class="brief-opening-next">Unlocked ${escapeText(programmes[followOn].title)}</p>` : ""}
+  </section>`;
+}
+
 export function briefContent(report, previous, nextDecision, latest = true) {
-  const changes = changeRows(report, previous);
+  const delivery = report.attribution?.programme;
+  const plan = delivery && programmes[delivery.id];
+  const showOpening = plan?.opening && report.year <= World.start + 2;
+  const changes = changeRows(report, previous, showOpening);
   const contract = report.regional?.freightContract;
   return `<div class="brief-outcomes">
     ${foodCoverage(report)}
     <div class="brief-year-facts">${weatherCard(report)}${treasuryCard(report, previous)}</div>
   </div>
   ${metricStrip(report, previous)}
+  ${showOpening ? openingInvestment(report, delivery, plan, report.completed.filter(({ programme }) => programme === delivery.id), latest) : ""}
   ${distributionCard(report)}
   ${bulkFreightResultMarkup(contract, { year: report.year, more: true })}
   ${report.regionalMandate ? mandateProgressMarkup(report.regionalMandate, { compact: true, review: latest }) : ""}

@@ -227,3 +227,13 @@ dialog.brief-dialog {
   .brief-dialog .brief-year-facts, .brief-context-grid { grid-template-columns: minmax(0, 1fr); }
   .brief-metrics > div { padding-inline: 5px; }
 }
+.brief-opening-investment { display: flex; flex-wrap: wrap; align-items: center; gap: 9px 16px; padding: 10px 12px; margin: 12px 0; border: 1px solid var(--line); border-inline-start: 3px solid var(--sector-accent); border-radius: 5px; background: color-mix(in srgb, var(--sector-accent) 7%, var(--panel-dark)); }
+.brief-opening-investment > div:first-child { flex: 1 1 35%; }
+.brief-opening-investment h3 { font-size: 1.03rem; margin: 4px 0 0; }
+.brief-opening-delivery strong, .brief-opening-delivery span { display: block; font-size: .78rem; }
+.brief-opening-delivery span { color: var(--subtle); }
+.brief-dialog .brief-opening-investment button { min-height: 34px; font-size: .8rem; }
+.brief-opening-next { flex-basis: 100%; color: var(--subtle); font-size: .78rem; }
+@media (max-width: 500px) {
+  .brief-opening-investment > div:first-child { flex-basis: 100%; }
+}

@@ -36,7 +36,7 @@ import { upcomingFreightContract } from "./neighbor-competition.js";
 import { campaignCapital, campaignEnd, campaignLengths, campaignName, foundingSaveKey, journeySettings, polityPhase, southernName, successorKey, targets } from "./journey.js";
 import { boundaryPreview } from "./journey-map";
 import { ReliefMap } from "./map";
-import { openingArt } from "./opening.js";
+import { openingArt, openingComparison, openingEffects, openingScenarios } from "./opening.js";
 import { accelerateProgramme, accelerationQuote, activeProgramme, approveProgramme, basinAgreementsFor, basinFloodDecision, basinNameFor, partnershipRecord, partnershipWindow, planningPartnership, programmeCommissioned, programmeFootprint, programmeQuote, programmeRequirements, programmes, respondToBasinFlood, visibleProgrammes } from "./programmes.js";
 
 const rupees = (value) => "₹" + value.toLocaleString("en-IN");
@@ -294,35 +294,85 @@ function programmeKind(plan, tier) {
   return parts.join(" · ");
 }
 
+function openingSchedule(works, year) {
+  const phases = new Map();
+  for (const work of works) {
+    const due = year + work.year - 1;
+    if (!phases.has(due)) phases.set(due, new Map());
+    const phase = phases.get(due);
+    phase.set(work.kind, (phase.get(work.kind) ?? 0) + 1);
+  }
+  return `<ol class="opening-schedule" aria-label="Scheduled openings">${[...phases].sort(([a], [b]) => a - b)
+    .map(([due, kinds]) => {
+      const facilities = [...kinds].map(([kind, count]) => `${Campaign.projects[kind].name}${count > 1 ? ` ×${count}` : ""}`);
+      return `<li><time>${due}</time><span>${escapeText(facilities.join(" · "))}</span></li>`;
+    }).join("")}</ol>`;
+}
+
 function showOpening() {
   const isOpening = game.year === World.start;
+  const compare = isOpening && game.journey && !game.programmes?.length;
+  const effects = {
+    food: "Farms improve harvests. Stores carry food into lean years.",
+    trade: "Market links support trade and raise connected workshop output.",
+    education: "Schools build Skills. A trained workforce raises workshop output.",
+  };
   const successor = successorKey(game);
   const openings = Object.entries(visibleProgrammes(game)).filter(([, plan]) => plan.opening && (!successor || (plan.bombaySuccessor ?? plan.punjabSuccessor ?? plan.madrasSuccessor) === successor));
   const cards = openings.map(([id, plan]) => {
     const quote = programmeQuote(game, id);
     const { id: department, label, tier } = programmeDepartment(World, game, id, plan);
     return `<article class="opening-path" data-path="${id}" data-sector="${department}">
-      <svg class="opening-illustration" viewBox="0 0 200 90" aria-hidden="true" focusable="false">${openingArt[id.replace(/^(mh|gj)_/, "")]}</svg>
-      <div class="opening-path-copy"><div class="programme-identity">${departmentBadge(department, label)}<span class="programme-tier">${programmeKind(plan, tier)}</span></div><h3>${plan.title}</h3><p>${plan.pitch}</p>
-      <p class="opening-chain">${plan.next}</p><p class="opening-cost">${quote.duration ? `${money(quote.cost)} · ${quote.duration} ${quote.duration === 1 ? "year" : "years"}` : "Works already placed"}</p></div>
+      <svg class="opening-illustration" viewBox="0 0 200 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">${openingArt[department === "education" ? "skills" : department]}</svg>
+      <div class="opening-path-copy"><div class="programme-identity">${departmentBadge(department, label)}<span class="programme-tier">${programmeKind(plan, tier)}</span></div><h3>${plan.title}</h3>
+      ${compare ? `<p class="opening-cost">${money(quote.cost)} · ${plan.district}</p>${openingSchedule(quote.works, game.year)}<p class="opening-payoff">${effects[department]}</p><dl class="opening-effects"></dl>`
+        : `<p>${plan.pitch}</p><p class="opening-chain">${plan.next}</p><p class="opening-cost">${quote.duration ? `${money(quote.cost)} · ${quote.duration} ${quote.duration === 1 ? "year" : "years"}` : "Works already placed"}</p>`}</div>
     </article>`;
   }).join("");
-  showModal(isOpening ? "1946 · Cabinet briefing" : "Field guide · Regional programmes", `Set ${campaignName(game)}’s development priority`, `
-    <p class="opening-lede">You have ${money(game.cash)} in the treasury. Choose a regional programme to fund its works. ${game.journey ? "Development trees show what each investment unlocks." : "See the works appear on the map as the years pass."}</p>
-    <ol class="opening-stages"><li>1. Review a programme</li><li>2. Commit the budget</li><li>3. Review each year's results</li></ol>
+  showModal(isOpening ? `${game.year} · Cabinet briefing` : "Field guide · Regional programmes", compare ? `Plan ${campaignName(game)}’s first budget` : `Set ${campaignName(game)}’s development priority`, `
+    <p class="opening-lede">${money(game.cash)} in the treasury. The works office can deliver one programme at a time.</p>
+    ${compare ? `<div class="opening-weather"><label for="opening-weather">Compare ${game.year} outcomes</label><select id="opening-weather" aria-describedby="opening-hold">${openingScenarios.map((season) => `<option>${season}</option>`).join("")}</select>
+      <p id="opening-hold">Changes are measured against holding the budget.</p></div>` : ""}
     <div class="opening-paths">${cards}</div>
-    <p class="opening-disclaimer">The works office can deliver one programme at a time. You can change direction when it finishes.</p>`, [choiceButton("Campaign atlas", () => showRegions()), choiceButton("Return to map", () => {
+    ${compare ? '<p class="opening-disclaimer">Try each weather scenario. The actual monsoon resolves when you advance.</p><p id="opening-announcement" class="sr-only" role="status"></p>' : ""}`, [choiceButton("Campaign atlas", () => showRegions()), choiceButton("Return to map", () => {
       acknowledgeOpening();
       modal.close();
+      if (compare) byId("cabinet-guide").querySelector(".cabinet-guide-action button")?.focus();
     })]);
   modal.classList.add("opening-dialog");
+  const weather = byId("opening-weather");
+  function updateComparison(announce = false) {
+    const result = openingComparison(game, openings.map(([id]) => id), weather.value);
+    if (!result) return;
+    const { held, funded } = result;
+    byId("opening-hold").textContent = `Hold funds · ${held.harvest} food harvested · ${held.shortage ? `${held.shortage} food short` : "food needs met"} · ${held.towns} market towns · ${held.skills} Skills · ${held.output} output`;
+    const summaries = [];
+    for (const [id, plan] of openings) {
+      const report = funded.get(id);
+      const card = byId("modal-content").querySelector(`[data-path="${id}"]`);
+      const effects = card.querySelector(".opening-effects");
+      if (!report) {
+        effects.innerHTML = `<div><dt>${escapeText(programmeQuote(game, id).reason ?? "Preview after the pending decision")}</dt></div>`;
+        continue;
+      }
+      const rows = openingEffects(card.dataset.sector, report, held);
+      effects.innerHTML = rows.map(([label, delta]) => `<div><dt>${label}</dt><dd data-changed="${Boolean(delta)}">${delta ? (delta > 0 ? `+${delta}` : `−${-delta}`) : "Steady"}</dd></div>`).join("");
+      summaries.push(`${plan.title}. ${rows.map(([label, delta]) => `${label} ${delta || "steady"}`).join(", ")}.`);
+    }
+    if (announce) byId("opening-announcement").textContent = `${weather.value}. ${summaries.join(" ")}`;
+  }
+  if (weather) {
+    updateComparison();
+    weather.addEventListener("change", () => updateComparison(true));
+  }
   for (const [id, plan] of openings) {
-    const button = choiceButton("Review programme →", () => {
+    const button = choiceButton("Review on map →", () => {
       acknowledgeOpening();
       modal.close();
       reviewProgramme(id, true);
+      byId("programme-title").scrollIntoView({ block: "nearest" });
     });
-    button.setAttribute("aria-label", `Review ${plan.title}`);
+    button.setAttribute("aria-label", `Review ${plan.title} on map`);
     byId("modal-content").querySelector(`[data-path="${id}"]`).append(button);
   }
 }
@@ -475,10 +525,11 @@ function renderProgrammes() {
     : programmeCommissioned(game, selectedProgramme) ? `Delivered in ${record.finish}.` : "Archived following a change in administration."
     : inherited ? "The required works are already operating." : quote.reason || `${money(game.cash - funded)} remains after approval.`;
   const details = byId("programme-details");
+  const locateOpening = game.journey && game.year === World.start && plan.opening && !record;
   details.dataset.sector = department;
   details.innerHTML = `
     <div class="programme-identity">${departmentBadge(department, label)}<span class="programme-tier">${programmeKind(plan, tier)}</span></div><h3 id="programme-title" tabindex="-1">${plan.title}</h3>
-    <p class="programme-area">${terms?.area ?? plan.district}</p><p>${terms?.detail ?? plan.outcome}</p>
+    <p class="programme-area">${terms?.area ?? plan.district}</p>${locateOpening ? '<button type="button" id="locate-opening-sites">Locate planned sites <span aria-hidden="true">↗</span></button>' : ""}<p>${terms?.detail ?? plan.outcome}</p>
     ${isBasin && !record ? '<div id="kosi-options" class="kosi-options" role="group" aria-label="Compare basin agreements"></div>' : `<p class="programme-next">${plan.next}</p>`}
     ${requirements.length ? `<ul class="programme-prerequisites" aria-label="Prerequisites">${requirements.map(({ text, met }) => `<li>${met ? "Met" : "Requires"} · ${text}</li>`).join("")}</ul>` : ""}
     ${inherited ? "" : `<div class="programme-terms"><b>${money(funded)}</b><span>${plan.partnership ? "State share · " : ""}${period}</span></div>`}
@@ -487,6 +538,10 @@ function renderProgrammes() {
       : !inherited && quote.pricing && quote.cost !== quote.pricing.baseCost ? `<p class="fiscal-note">${quote.pricing.year} quote · ${money(quote.pricing.baseCost)} at ${quote.pricing.priceYear} prices</p>` : ""}
     ${terms ? basinTermsContent(terms, quote, record, union) : ""}
     <p class="programme-status">${summary}</p>`;
+  byId("locate-opening-sites")?.addEventListener("click", () => {
+    byId("map").scrollIntoView({ block: "nearest" });
+    ReliefMap.focus(plan.works[0].hex);
+  });
   const priority = !record && Number.isFinite(funded) ? Campaign.cabinetPriority({ ...game, cash: game.cash - funded }) : null;
   if (priority?.current?.status === "paused" && Campaign.cabinetPriority(game).current?.status === "funded") {
     const warning = document.createElement("p");
@@ -628,9 +683,10 @@ function renderCabinetGuide() {
   const guide = byId("cabinet-guide");
   guide.hidden = !game.journey || guideDismissed || game.reports.length > 1;
   if (guide.hidden) return;
-  const current = game.reports.length ? 2 : game.programmes.length ? 1 : 0;
-  const steps = ["Fund works", "Advance year", "Read results"];
-  const copy = ["Compare the first three investments and choose where to start.", "Advance to see how the monsoon and your works affect the year.", "See what the harvest covered and which works opened."];
+  const approved = game.programmes?.find(({ approved }) => approved === World.start);
+  const current = game.reports.length ? 2 : approved ? 1 : 0;
+  const steps = ["Compare", "Resolve", "Review"];
+  const copy = ["Try the same monsoon with different investments.", `${programmes[approved?.id]?.title ?? "Your programme"} is funded. Advance to see what opens.`, "Read the harvest, budget and works that opened in your first year."];
   guide.innerHTML = `<header><strong>First turns</strong><button type="button" data-guide-dismiss aria-label="Dismiss first turns guide">×</button></header>
     <ol>${steps.map((step, index) => `<li${index === current ? ' aria-current="step"' : ""}>${step}</li>`).join("")}</ol>
     <p>${copy[current]}</p><div class="cabinet-guide-action"></div>`;
@@ -1269,6 +1325,14 @@ function showReport(index = game.reports.length - 1) {
     }, true),
   ]);
   modal.classList.add("brief-dialog");
+  byId("brief-opening-works")?.addEventListener("click", () => {
+    const work = report.completed.find(({ programme }) => programme === report.attribution.programme.id);
+    modal.close();
+    layer = "works";
+    selectSite(work.hex);
+    byId("map").scrollIntoView({ block: "nearest" });
+    ReliefMap.focus(work.hex);
+  });
   byId("brief-distribution-map")?.addEventListener("click", openMarket);
   byId("brief-freight")?.addEventListener("click", () => {
     const { freightCompetition, freightContract } = report.regional;
@@ -1654,7 +1718,13 @@ byId("reset-map").addEventListener("click", ReliefMap.reset);
 byId("trade-policy").addEventListener("change", (event) => { game = { ...game, policy: event.target.value }; persist(); render(); });
 byId("skip-season").addEventListener("click", ReliefMap.skip);
 modal.addEventListener("cancel", () => {
-  if (modal.classList.contains("opening-dialog")) acknowledgeOpening();
+  if (!modal.querySelector(".opening-paths")) return;
+  acknowledgeOpening();
+  requestAnimationFrame(() => {
+    if (!modal.open && document.activeElement === document.body) {
+      (byId("cabinet-guide").querySelector(".cabinet-guide-action button") ?? byId("help")).focus();
+    }
+  });
 });
 byId("advance").addEventListener("click", async () => {
   if (resolvingSeason) return;
